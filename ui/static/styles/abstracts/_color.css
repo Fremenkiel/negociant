@@ -1,0 +1,30 @@
+:root {
+  color-scheme: dark;
+
+  /* palette (from the design swatches) */
+  --color-black: #0c0e0d;
+  --color-bg: #151816;
+  --color-surface: #1e2320;
+  --color-surface-raised: #262c28;
+  --color-border: #353b37;
+  --color-border-subtle: #2a302c;
+  --color-accent: #a9c592;
+  --color-accent-strong: #c2dbac;
+  --color-on-accent: #141a10;
+  --color-wine: #9b3a4a;
+  --color-text: #e8ebe6;
+  --color-text-muted: #9aa39b;
+  --color-text-faint: #6c756d;
+
+  /* status */
+  --color-review: #f0773a;
+  --color-review-bg: rgb(240 119 58 / 0.14);
+  --color-processing: #5c9df5;
+  --color-processing-bg: rgb(92 157 245 / 0.14);
+  --color-completed: #62bf6e;
+  --color-completed-bg: rgb(98 191 110 / 0.14);
+  --color-failed: #e5534b;
+  --color-failed-bg: rgb(229 83 75 / 0.14);
+  --color-queued: #9aa39b;
+  --color-queued-bg: rgb(154 163 155 / 0.12);
+}

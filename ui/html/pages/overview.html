@@ -1,0 +1,72 @@
+{{/*
+  Overview: counts, recent jobs, usage.
+  Full page:   "base"   (Nav.Active = "overview")
+  Fragments:   "stats"  the count tiles, target #stats (optional refresh)
+
+  Reads: .Stats → .ToReview .Contacts .Products .JobsToday
+         .Jobs[] (recent, same shape as the inbox), .Usage
+*/}}
+{{ define "content" }}
+{{ template "stats" .Stats }}
+
+<section class="section">
+  <header class="section__header">
+    <h2 class="section__title">Recent activity</h2>
+    <a class="link" href="/inbox">View inbox {{ template "icon-chevron" }}</a>
+  </header>
+  {{ if .Jobs }}
+  <ul class="queue">
+    {{ range .Jobs }}{{ template "recent-item" . }}{{ end }}
+  </ul>
+  {{ else }}
+  <div class="empty">
+    <p class="empty__title">No activity yet</p>
+    <p class="empty__text">Photograph a business card to create your first contact.</p>
+    <a class="btn btn--primary btn--sm" href="/capture">Capture a card</a>
+  </div>
+  {{ end }}
+</section>
+
+<section class="section">
+  <h2 class="section__title section__title--sm">Usage</h2>
+  {{ template "usage-panel" .Usage }}
+</section>
+{{ end }}
+
+{{ define "stats" }}
+<section class="stats" id="stats">
+  <a class="stat stat--review" href="/inbox?status=review">
+    <span class="stat__label">To review</span>
+    <span class="stat__value">{{ .ToReview }}</span>
+  </a>
+  <a class="stat" href="/contacts">
+    <span class="stat__label">Contacts</span>
+    <span class="stat__value">{{ .Contacts }}</span>
+  </a>
+  <a class="stat" href="/catalogue">
+    <span class="stat__label">Products</span>
+    <span class="stat__value">{{ .Products }}</span>
+  </a>
+  <a class="stat" href="/inbox">
+    <span class="stat__label">Jobs today</span>
+    <span class="stat__value">{{ .JobsToday }}</span>
+  </a>
+</section>
+{{ end }}
+
+{{/* A recent job row. Same as the inbox row, but it does not poll. */}}
+{{ define "recent-item" }}
+<li class="queue__item">
+  <a class="queue__link" href="/jobs/{{ .ID }}">
+    <span class="queue__icon">{{ template "icon-file" .FileType }}</span>
+    <span class="queue__body">
+      <span class="queue__name">{{ .FileName }}</span>
+      <span class="queue__meta">
+        {{ if eq .Kind "product" }}Product extraction{{ else }}Contact extraction{{ end }}
+        {{ with .CreatedAt }}<span class="queue__time">· {{ . }}</span>{{ end }}
+      </span>
+    </span>
+    {{ template "status-pill" .Status }}
+  </a>
+</li>
+{{ end }}

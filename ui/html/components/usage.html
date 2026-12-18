@@ -1,0 +1,20 @@
+{{/*
+  Usage panel (MODEL / API REQUESTS TODAY / ESTIMATED COST).
+  Data: .Usage → .Model, .RequestsToday, .EstimatedCost (preformatted string, e.g. "$0.006")
+*/}}
+{{ define "usage-panel" }}
+<dl class="usage">
+  <div class="usage__row">
+    <dt>Model</dt>
+    <dd class="usage__accent">{{ .Model }}</dd>
+  </div>
+  <div class="usage__row">
+    <dt>API requests today</dt>
+    <dd>{{ .RequestsToday }}</dd>
+  </div>
+  <div class="usage__row">
+    <dt>Estimated cost</dt>
+    <dd>{{ .EstimatedCost }}</dd>
+  </div>
+</dl>
+{{ end }}

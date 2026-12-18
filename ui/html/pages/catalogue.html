@@ -1,0 +1,70 @@
+{{/*
+  Catalogue: products extracted from supplier price lists (phase 2).
+  Full page:   "base"            (Nav.Active = "library", Nav.Collection = "products")
+  Fragments:   "product-table"   target #product-table (search as you type)
+
+  Reads: .Query, .Total,
+         .Products[] → .ID .Producer .Name .Vintage .Volume .NetPrice .Currency .Supplier .UpdatedAt
+*/}}
+{{ define "content" }}
+<section class="section">
+  <a class="back" href="/library">{{ template "icon-chevron" }} Library</a>
+  <header class="section__header">
+    <h1 class="section__title">Catalogue</h1>
+    <span class="section__count mono">{{ .Total }}</span>
+  </header>
+
+  <form class="search" method="get" action="/catalogue" role="search">
+    <span class="search__icon">{{ template "icon-search" }}</span>
+    <input class="field__input search__input" type="search" name="q" value="{{ .Query }}"
+           placeholder="Search producer, cuvée or supplier" aria-label="Search products" autocomplete="off"
+           hx-get="/catalogue" hx-trigger="input changed delay:300ms, search"
+           hx-target="#product-table" hx-select="#product-table" hx-swap="outerHTML" hx-push-url="true"
+           hx-indicator=".search">
+    <span class="spinner htmx-indicator" aria-hidden="true"></span>
+  </form>
+
+  {{ template "product-table" . }}
+</section>
+{{ end }}
+
+{{ define "product-table" }}
+<div id="product-table" class="table-wrap">
+  {{ if .Products }}
+  <table class="table">
+    <thead>
+      <tr>
+        <th scope="col">Producer</th>
+        <th scope="col">Cuvée</th>
+        <th scope="col" class="num">Vintage</th>
+        <th scope="col" class="num">Volume</th>
+        <th scope="col" class="num">Net price</th>
+        <th scope="col">Supplier</th>
+      </tr>
+    </thead>
+    <tbody>
+      {{ range .Products }}
+      <tr>
+        <td>{{ .Producer }}</td>
+        <td class="table__strong">{{ .Name }}</td>
+        <td class="num mono">{{ .Vintage }}</td>
+        <td class="num mono">{{ .Volume }}</td>
+        <td class="num mono">{{ .NetPrice }} <span class="muted">{{ .Currency }}</span></td>
+        <td class="muted">{{ .Supplier }}</td>
+      </tr>
+      {{ end }}
+    </tbody>
+  </table>
+  {{ else if .Query }}
+  <div class="empty">
+    <p class="empty__title">No match for "{{ .Query }}"</p>
+  </div>
+  {{ else }}
+  <div class="empty">
+    <p class="empty__title">The catalogue is empty</p>
+    <p class="empty__text">Upload a supplier price list (PDF, XLSX or CSV) to add products.</p>
+    <a class="btn btn--ghost btn--sm" href="/capture?kind=product">Upload price list</a>
+  </div>
+  {{ end }}
+</div>
+{{ end }}

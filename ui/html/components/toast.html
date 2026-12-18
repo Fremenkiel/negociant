@@ -1,0 +1,15 @@
+{{/*
+  Toast messages.
+  "toast" is out-of-band: append it to any htmx response.
+  "toast-item" is one message, also used by base for .Flash on full page loads.
+  Data: .Kind ("success" | "error" | "info"), .Message
+*/}}
+{{ define "toast" }}
+<div id="toasts" hx-swap-oob="beforeend">
+  {{ template "toast-item" . }}
+</div>
+{{ end }}
+
+{{ define "toast-item" }}
+<div class="toast toast--{{ .Kind }}" role="status">{{ .Message }}</div>
+{{ end }}

@@ -1,0 +1,17 @@
+.pill {
+  display: inline-flex; align-items: center; flex: none;
+  padding: 0.125rem var(--space-3);
+  font-size: var(--text-sm); font-weight: var(--weight-medium); white-space: nowrap;
+  border-radius: var(--radius-pill);
+  color: var(--color-queued); background: var(--color-queued-bg);
+}
+.pill--review { color: var(--color-review); background: var(--color-review-bg); }
+.pill--processing { color: var(--color-processing); background: var(--color-processing-bg); }
+.pill--completed { color: var(--color-completed); background: var(--color-completed-bg); }
+.pill--failed { color: var(--color-failed); background: var(--color-failed-bg); }
+
+.pill--processing::before {
+  content: ""; width: 0.375rem; height: 0.375rem; margin-right: var(--space-2);
+  border-radius: 50%; background: currentColor; animation: pulse 1.2s ease-in-out infinite;
+}
+@keyframes pulse { 50% { opacity: 0.3; } }

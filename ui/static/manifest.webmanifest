@@ -1,0 +1,20 @@
+{
+  "name": "Négociant",
+  "short_name": "Négociant",
+  "description": "Capture business cards and supplier price lists.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#151816",
+  "theme_color": "#151816",
+  "icons": [
+    { "src": "/images/icon.svg", "type": "image/svg+xml", "sizes": "any" },
+    { "src": "/images/icon-192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "/images/icon-512.png", "type": "image/png", "sizes": "512x512" },
+    { "src": "/images/icon-512.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Capture card", "url": "/capture", "icons": [{ "src": "/images/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Inbox", "url": "/inbox" }
+  ]
+}

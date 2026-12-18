@@ -1,0 +1,64 @@
+{{/*
+  Contacts: search and list.
+  Full page:   "base"          (Nav.Active = "library", Nav.Collection = "contacts")
+  Fragments:   "contact-list"  target #contact-list (search as you type)
+               "contact-row"   one contact
+
+  Reads: .Query, .Total,
+         .Contacts[] → .ID .Name .Initials .Company .JobTitle .Email .Phone
+*/}}
+{{ define "content" }}
+<section class="section">
+  <a class="back" href="/library">{{ template "icon-chevron" }} Library</a>
+  <header class="section__header">
+    <h1 class="section__title">Contacts</h1>
+    <span class="section__count mono">{{ .Total }}</span>
+  </header>
+
+  <form class="search" method="get" action="/contacts" role="search">
+    <span class="search__icon">{{ template "icon-search" }}</span>
+    <input class="field__input search__input" type="search" name="q" value="{{ .Query }}"
+           placeholder="Search name, company or email" aria-label="Search contacts" autocomplete="off"
+           hx-get="/contacts" hx-trigger="input changed delay:300ms, search"
+           hx-target="#contact-list" hx-select="#contact-list" hx-swap="outerHTML" hx-push-url="true"
+           hx-indicator=".search">
+    <span class="spinner htmx-indicator" aria-hidden="true"></span>
+  </form>
+
+  {{ template "contact-list" . }}
+</section>
+{{ end }}
+
+{{ define "contact-list" }}
+<div id="contact-list">
+  {{ if .Contacts }}
+  <ul class="list">
+    {{ range .Contacts }}{{ template "contact-row" . }}{{ end }}
+  </ul>
+  {{ else if .Query }}
+  <div class="empty">
+    <p class="empty__title">No match for "{{ .Query }}"</p>
+    <p class="empty__text">Search by name, company or email address.</p>
+  </div>
+  {{ else }}
+  <div class="empty">
+    <p class="empty__title">No contacts yet</p>
+    <p class="empty__text">Contacts appear here after you save a reviewed business card.</p>
+    <a class="btn btn--primary btn--sm" href="/capture">Capture a card</a>
+  </div>
+  {{ end }}
+</div>
+{{ end }}
+
+{{ define "contact-row" }}
+<li class="list__item">
+  <a class="list__link" href="/contacts/{{ .ID }}">
+    <span class="avatar">{{ .Initials }}</span>
+    <span class="list__body">
+      <span class="list__title">{{ .Name }}</span>
+      <span class="list__meta">{{ .JobTitle }}{{ if and .JobTitle .Company }} · {{ end }}{{ .Company }}</span>
+    </span>
+    <span class="list__aside mono">{{ .Email }}</span>
+  </a>
+</li>
+{{ end }}

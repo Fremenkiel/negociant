@@ -1,0 +1,56 @@
+{{/*
+  "base" is the full HTML document. Every page renders through it.
+  A page file defines "content" (and its own fragments). The renderer
+  clones layouts + components once per page file, so "content" never
+  collides between pages. See docs/views.md.
+
+  Reads: .Page.Title, .CSRFToken, .Nav (see nav.html), .Flash (optional)
+*/}}
+{{ define "base" }}
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>{{ if .Page.Title }}{{ .Page.Title }} · {{ end }}Négociant</title>
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="htmx-config" content='{"historyRestoreAsHxRequest":false}'>
+
+    <!-- PWA -->
+    <link rel="manifest" href="/manifest.webmanifest">
+    <meta name="theme-color" content="#151816">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Négociant">
+    <link rel="icon" type="image/svg+xml" href="/images/icon.svg">
+    <link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
+
+    <!-- Fonts: Geist (UI) + IBM Plex Mono (data) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+
+    <link rel="stylesheet" href="/styles/style.css">
+    <script src="/scripts/htmx.min.js" defer></script>
+    <script src="/scripts/app.js" defer></script>
+  </head>
+  <body hx-boost="true" hx-headers='{"X-CSRF-Token": "{{ .CSRFToken }}"}'>
+    <div class="app">
+      {{ template "nav" . }}
+      <main class="page" id="main">
+        {{ template "content" . }}
+      </main>
+    </div>
+
+    {{ template "tabbar" . }}
+
+    <a class="fab" href="/capture" aria-label="Capture">
+      {{ template "icon-camera" }}
+    </a>
+
+    <div class="toasts" id="toasts" aria-live="polite">
+      {{ with .Flash }}{{ template "toast-item" . }}{{ end }}
+    </div>
+  </body>
+</html>
+{{ end }}

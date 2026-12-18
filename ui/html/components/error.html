@@ -1,0 +1,20 @@
+{{/*
+  Error block, in the style of stdout.me.
+  Data: .Code (e.g. "EXTRACTION_FAILED"), .Message, .Help (optional)
+  Use it inside a page, or swap it into a target on a failed request.
+*/}}
+{{ define "error" }}
+<div class="error" role="alert">
+  <p class="error__code">{{ .Code }}</p>
+  <p class="error__message">{{ .Message }}</p>
+  {{ with .Help }}<p class="error__help">{{ . }}</p>{{ end }}
+</div>
+{{ end }}
+
+{{/*
+  Inline field error for 422 responses. Data: string (empty renders nothing).
+  Usage: {{ template "field-error" .Errors.email }}
+*/}}
+{{ define "field-error" }}
+{{ if . }}<p class="field__error">{{ . }}</p>{{ end }}
+{{ end }}

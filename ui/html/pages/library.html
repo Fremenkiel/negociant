@@ -1,0 +1,45 @@
+{{/*
+  Library: every data type the app collects, as one list.
+  Full page:   "base"   (Nav.Active = "library", Nav.Collection = "")
+
+  Reads: .Nav.Collections []{ .Key .Label .Href .Count }
+         .Collections     []{ .Key .Label .Href .Count .Description .UpdatedAt }
+                          (the same list, with more detail; you can pass the same slice)
+
+  To add a type, add an item to both lists and, if it needs one, a case in
+  "icon-collection" (components/icons.html). This page needs no change.
+*/}}
+{{ define "content" }}
+<section class="section">
+  <header class="section__header">
+    <h1 class="section__title">Library</h1>
+  </header>
+
+  {{ if .Collections }}
+  <ul class="collections">
+    {{ range .Collections }}
+    <li>
+      <a class="collection" href="{{ .Href }}">
+        <span class="collection__icon">{{ template "icon-collection" .Key }}</span>
+        <span class="collection__body">
+          <span class="collection__title">{{ .Label }}</span>
+          {{ with .Description }}<span class="collection__text">{{ . }}</span>{{ end }}
+        </span>
+        <span class="collection__aside">
+          <span class="collection__count mono">{{ .Count }}</span>
+          {{ with .UpdatedAt }}<span class="collection__time mono">{{ . }}</span>{{ end }}
+        </span>
+        {{ template "icon-chevron" }}
+      </a>
+    </li>
+    {{ end }}
+  </ul>
+  {{ else }}
+  <div class="empty">
+    <p class="empty__title">Nothing collected yet</p>
+    <p class="empty__text">Capture a business card or a price list to start your library.</p>
+    <a class="btn btn--primary btn--sm" href="/capture">Capture</a>
+  </div>
+  {{ end }}
+</section>
+{{ end }}

@@ -1,0 +1,375 @@
+{{/*
+  Job: one uploaded file. The page has three states:
+    queued / processing   a waiting panel that polls this page every 2 s
+    review / failed       the review form (contact or product, by .Job.Kind)
+    completed             the same form, read only, with a link to the result
+
+  Full page:   "base"             (Nav.Active = "inbox")
+  Fragments:   "job"              the whole job, target #job (the processing poll selects it)
+               "job-form"         the review form, target #job-form (422 on validation errors)
+               "contact-fields"   contact review fields
+               "product-fields"   product review: column mapping + extracted rows
+               "duplicate-panel"  the "Existing contact found" choice
+               "email-row"        one email input, data: string. Returned by GET /jobs/rows/email
+               "phone-row"        one phone input, data: string. Returned by GET /jobs/rows/phone
+
+  Reads: .Job → .ID .FileName .FileType .Kind ("contact" | "product") .Status .Error
+                .ImageURL .Context .Attachments[] → .Name .Size
+                .ResultURL (completed: link to the contact or the catalogue)
+                .Meta → .Model .PromptVersion .SchemaVersion .SourceHash .Tokens .Cost .Duration
+           contact jobs:
+                .Contact → .FirstName .LastName .Company .JobTitle .Emails[] .PhoneNumbers[]
+                           .Website .Address .Notes
+                .Duplicate (nil if no match) → .ID .Name .Company .Email .Reason
+           product jobs:
+                .Supplier
+                .Mapping[] → .Source (column name in the file) .Field (see "field-options") .Sample
+                .Summary → .Rows .New .Changed .Unchanged
+                .Products[] (a preview, not all rows) →
+                           .Producer .Name .Vintage .Volume .NetPrice .OldPrice .Currency
+                           .Change ("new" | "changed" | "unchanged")
+         .Errors (map[string]string: first_name, last_name, company, job_title, emails,
+                  phone_numbers, website, address, supplier, mapping, form)
+         .CSRFToken
+
+  Actions (all are plain forms, so they work without JavaScript):
+    POST /jobs/{id}          save. Contact: "merge_into" is "" (create new) or a contact id.
+                             Product: "supplier" and one "map.<Source>" field per column.
+    POST /jobs/{id}/preview  product only: apply the edited mapping, return "job-form"
+    POST /jobs/{id}/retry    run the extraction again
+    POST /jobs/{id}/discard  delete the job
+*/}}
+{{ define "content" }}
+<section class="section">
+  <a class="back" href="/inbox">{{ template "icon-chevron" }} Inbox</a>
+  {{ template "job" . }}
+</section>
+{{ end }}
+
+{{ define "job" }}
+{{ $job := .Job }}
+{{ $waiting := or (eq $job.Status "queued") (eq $job.Status "processing") }}
+<div class="job" id="job">
+  <header class="section__header">
+    <div class="job__title">
+      <h1 class="section__title mono">{{ $job.FileName }}</h1>
+      <p class="section__subtitle">{{ if eq $job.Kind "product" }}Product extraction{{ else }}Contact extraction{{ end }}</p>
+    </div>
+    {{ template "status-pill" $job.Status }}
+  </header>
+
+  {{ if $waiting }}
+  {{/* Poll this page. The poller is a separate element, so no link inherits its attributes. */}}
+  <span hidden hx-get="/jobs/{{ $job.ID }}" hx-trigger="every 2s"
+        hx-target="#job" hx-select="#job" hx-swap="outerHTML"></span>
+  <div class="waiting">
+    <span class="spinner" aria-hidden="true"></span>
+    <p class="waiting__title">{{ if eq $job.Status "queued" }}Waiting in the queue{{ else }}Extracting {{ if eq $job.Kind "product" }}products{{ else }}contact{{ end }}{{ end }}</p>
+    <p class="waiting__text">This page updates when the result is ready.</p>
+  </div>
+  {{ end }}
+
+  {{ with $job.Error }}
+  <div class="error" role="alert">
+    <p class="error__code">EXTRACTION_FAILED</p>
+    <p class="error__message">{{ . }}</p>
+    <p class="error__help">Retry the extraction, or edit the fields by hand.</p>
+  </div>
+  {{ end }}
+
+  {{ if eq $job.Status "completed" }}
+  <div class="done">
+    <p>{{ if eq $job.Kind "product" }}Products imported to the catalogue.{{ else }}Saved to your contacts.{{ end }}</p>
+    {{ with $job.ResultURL }}<a class="link" href="{{ . }}">{{ if eq $job.Kind "product" }}Open catalogue{{ else }}Open contact{{ end }} {{ template "icon-chevron" }}</a>{{ end }}
+  </div>
+  {{ end }}
+
+  <div class="review{{ if eq $job.Kind "product" }} review--wide{{ end }}">
+    <aside class="review__source">
+      <figure class="source">
+        {{ if $job.ImageURL }}
+        <a href="{{ $job.ImageURL }}" target="_blank" rel="noopener" hx-boost="false">
+          <img class="source__image" src="{{ $job.ImageURL }}" alt="Source file {{ $job.FileName }}">
+        </a>
+        {{ else }}
+        <div class="source__placeholder">{{ template "icon-file" $job.FileType }}</div>
+        {{ end }}
+      </figure>
+
+      {{ with $job.Context }}
+      <div class="panel">
+        <h2 class="panel__title">Your context</h2>
+        <p class="panel__text">{{ . }}</p>
+      </div>
+      {{ end }}
+
+      {{ with $job.Attachments }}
+      <div class="panel">
+        <h2 class="panel__title">Attachments</h2>
+        <ul class="files">
+          {{ range . }}
+          <li class="files__item">{{ template "icon-doc" }}<span class="mono">{{ .Name }}</span><span class="files__size">{{ .Size }}</span></li>
+          {{ end }}
+        </ul>
+      </div>
+      {{ end }}
+
+      {{ with $job.Meta }}
+      <dl class="meta">
+        <div class="meta__row"><dt>Model</dt><dd class="usage__accent">{{ .Model }}</dd></div>
+        <div class="meta__row"><dt>Prompt</dt><dd>{{ .PromptVersion }}</dd></div>
+        <div class="meta__row"><dt>Schema</dt><dd>{{ .SchemaVersion }}</dd></div>
+        <div class="meta__row"><dt>Source hash</dt><dd class="truncate" title="{{ .SourceHash }}">{{ .SourceHash }}</dd></div>
+        <div class="meta__row"><dt>Tokens</dt><dd>{{ .Tokens }}</dd></div>
+        <div class="meta__row"><dt>Duration</dt><dd>{{ .Duration }}</dd></div>
+        <div class="meta__row"><dt>Cost</dt><dd>{{ .Cost }}</dd></div>
+      </dl>
+      {{ end }}
+    </aside>
+
+    {{ if not $waiting }}
+    <div class="review__fields">
+      {{ template "job-form" . }}
+    </div>
+    {{ end }}
+  </div>
+
+  {{ if ne $job.Status "completed" }}
+  <div class="actionbar">
+    <form method="post" action="/jobs/{{ $job.ID }}/discard"
+          hx-post="/jobs/{{ $job.ID }}/discard" hx-confirm="Discard this job? The extracted data will be deleted.">
+      <input type="hidden" name="csrf_token" value="{{ .CSRFToken }}">
+      <button class="btn btn--danger" type="submit">Discard</button>
+    </form>
+    {{ if not $waiting }}
+    <form method="post" action="/jobs/{{ $job.ID }}/retry" hx-post="/jobs/{{ $job.ID }}/retry">
+      <input type="hidden" name="csrf_token" value="{{ .CSRFToken }}">
+      <button class="btn btn--ghost" type="submit">Retry</button>
+    </form>
+    <button class="btn btn--primary actionbar__main" type="submit" form="job-form">
+      {{ if eq $job.Kind "product" }}Import products{{ else if $job.Duplicate }}Save{{ else }}Save contact{{ end }}
+    </button>
+    {{ end }}
+  </div>
+  {{ end }}
+</div>
+{{ end }}
+
+{{ define "job-form" }}
+{{ $job := .Job }}
+<form class="form" id="job-form" method="post" action="/jobs/{{ $job.ID }}"
+      hx-post="/jobs/{{ $job.ID }}" hx-target="#job-form" hx-select="#job-form" hx-swap="outerHTML"
+      hx-disabled-elt="#job-form fieldset">
+  <input type="hidden" name="csrf_token" value="{{ .CSRFToken }}">
+  {{ with .Errors.form }}<div class="error" role="alert"><p class="error__message">{{ . }}</p></div>{{ end }}
+
+  <fieldset class="fieldset"{{ if eq $job.Status "completed" }} disabled{{ end }}>
+    {{ if eq $job.Kind "product" }}{{ template "product-fields" . }}{{ else }}{{ template "contact-fields" . }}{{ end }}
+  </fieldset>
+</form>
+{{ end }}
+
+{{ define "contact-fields" }}
+{{ $job := .Job }}
+{{ $c := $job.Contact }}
+{{ with $job.Duplicate }}{{ template "duplicate-panel" . }}{{ end }}
+
+<div class="grid-2">
+  <div class="field">
+    <label class="field__label" for="first_name">First name</label>
+    <input class="field__input" id="first_name" name="first_name" value="{{ $c.FirstName }}" autocomplete="off">
+    {{ template "field-error" .Errors.first_name }}
+  </div>
+  <div class="field">
+    <label class="field__label" for="last_name">Last name</label>
+    <input class="field__input" id="last_name" name="last_name" value="{{ $c.LastName }}" autocomplete="off">
+    {{ template "field-error" .Errors.last_name }}
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="field">
+    <label class="field__label" for="company">Company</label>
+    <input class="field__input" id="company" name="company" value="{{ $c.Company }}" autocomplete="off">
+    {{ template "field-error" .Errors.company }}
+  </div>
+  <div class="field">
+    <label class="field__label" for="job_title">Job title</label>
+    <input class="field__input" id="job_title" name="job_title" value="{{ $c.JobTitle }}" autocomplete="off">
+    {{ template "field-error" .Errors.job_title }}
+  </div>
+</div>
+
+<div class="field">
+  <span class="field__label">Emails</span>
+  <div class="rows" id="email-rows">
+    {{ range $c.Emails }}{{ template "email-row" . }}{{ else }}{{ template "email-row" "" }}{{ end }}
+  </div>
+  {{/* hx-select=".row" overrides the form's inherited hx-select="#job-form". */}}
+  <button class="btn btn--ghost btn--sm" type="button"
+          hx-get="/jobs/rows/email" hx-target="#email-rows" hx-select=".row" hx-swap="beforeend">
+    {{ template "icon-plus" }} Add email
+  </button>
+  {{ template "field-error" .Errors.emails }}
+</div>
+
+<div class="field">
+  <span class="field__label">Phone numbers</span>
+  <div class="rows" id="phone-rows">
+    {{ range $c.PhoneNumbers }}{{ template "phone-row" . }}{{ else }}{{ template "phone-row" "" }}{{ end }}
+  </div>
+  <button class="btn btn--ghost btn--sm" type="button"
+          hx-get="/jobs/rows/phone" hx-target="#phone-rows" hx-select=".row" hx-swap="beforeend">
+    {{ template "icon-plus" }} Add phone
+  </button>
+  {{ template "field-error" .Errors.phone_numbers }}
+</div>
+
+<div class="field">
+  <label class="field__label" for="website">Website</label>
+  <input class="field__input" id="website" name="website" type="url" value="{{ $c.Website }}" autocomplete="off">
+  {{ template "field-error" .Errors.website }}
+</div>
+
+<div class="field">
+  <label class="field__label" for="address">Address</label>
+  <textarea class="field__input" id="address" name="address" rows="2">{{ $c.Address }}</textarea>
+  {{ template "field-error" .Errors.address }}
+</div>
+
+<div class="field">
+  <label class="field__label" for="notes">Notes</label>
+  <textarea class="field__input" id="notes" name="notes" rows="3">{{ $c.Notes }}</textarea>
+</div>
+{{ end }}
+
+{{/*
+  Product review. The model maps the file's columns to catalogue fields once,
+  and code applies that mapping to every row (see the chat). The user can fix
+  a column and preview the result before the import.
+*/}}
+{{ define "product-fields" }}
+{{ $job := .Job }}
+<div class="field">
+  <label class="field__label" for="supplier">Supplier</label>
+  <input class="field__input" id="supplier" name="supplier" value="{{ $job.Supplier }}" autocomplete="off">
+  {{ template "field-error" .Errors.supplier }}
+</div>
+
+<div class="panel">
+  <div class="panel__header">
+    <h2 class="panel__title">Column mapping</h2>
+    <button class="btn btn--ghost btn--sm" type="submit"
+            formaction="/jobs/{{ $job.ID }}/preview" hx-post="/jobs/{{ $job.ID }}/preview">
+      Preview
+    </button>
+  </div>
+  <div class="mapping">
+    {{ range $job.Mapping }}
+    <div class="mapping__row">
+      <span class="mapping__source">
+        <span class="mono">{{ .Source }}</span>
+        {{ with .Sample }}<span class="mapping__sample">{{ . }}</span>{{ end }}
+      </span>
+      <span class="mapping__arrow" aria-hidden="true">→</span>
+      <select class="field__input mono" name="map.{{ .Source }}" aria-label="Field for column {{ .Source }}">
+        {{ template "field-options" .Field }}
+      </select>
+    </div>
+    {{ end }}
+  </div>
+  {{ template "field-error" .Errors.mapping }}
+</div>
+
+{{ with $job.Summary }}
+<div class="summary">
+  <span class="mono">{{ .Rows }} rows</span>
+  <span class="pill pill--completed">{{ .New }} new</span>
+  <span class="pill pill--review">{{ .Changed }} price changes</span>
+  <span class="pill">{{ .Unchanged }} unchanged</span>
+</div>
+{{ end }}
+
+<div class="table-wrap">
+  <table class="table">
+    <thead>
+      <tr>
+        <th scope="col">Producer</th>
+        <th scope="col">Cuvée</th>
+        <th scope="col" class="num">Vintage</th>
+        <th scope="col" class="num">Volume</th>
+        <th scope="col" class="num">Net price</th>
+        <th scope="col">Change</th>
+      </tr>
+    </thead>
+    <tbody>
+      {{ range $job.Products }}
+      <tr>
+        <td>{{ .Producer }}</td>
+        <td class="table__strong">{{ .Name }}</td>
+        <td class="num mono">{{ .Vintage }}</td>
+        <td class="num mono">{{ .Volume }}</td>
+        <td class="num mono">
+          {{ if eq .Change "changed" }}<s class="muted">{{ .OldPrice }}</s> {{ end }}{{ .NetPrice }} <span class="muted">{{ .Currency }}</span>
+        </td>
+        <td>
+          {{ if eq .Change "new" }}<span class="pill pill--completed">New</span>
+          {{ else if eq .Change "changed" }}<span class="pill pill--review">Price</span>
+          {{ else }}<span class="pill">Same</span>{{ end }}
+        </td>
+      </tr>
+      {{ end }}
+    </tbody>
+  </table>
+</div>
+{{ end }}
+
+{{/* The catalogue fields a column can map to. Data: string, the selected field. */}}
+{{ define "field-options" }}
+<option value="ignore"{{ if eq . "ignore" }} selected{{ end }}>ignore</option>
+<option value="supplier_sku"{{ if eq . "supplier_sku" }} selected{{ end }}>supplier_sku</option>
+<option value="producer"{{ if eq . "producer" }} selected{{ end }}>producer</option>
+<option value="product_name"{{ if eq . "product_name" }} selected{{ end }}>product_name</option>
+<option value="vintage"{{ if eq . "vintage" }} selected{{ end }}>vintage</option>
+<option value="volume"{{ if eq . "volume" }} selected{{ end }}>volume</option>
+<option value="net_price"{{ if eq . "net_price" }} selected{{ end }}>net_price</option>
+<option value="case_quantity"{{ if eq . "case_quantity" }} selected{{ end }}>case_quantity</option>
+{{ end }}
+
+{{/* Duplicate match. Data: .Job.Duplicate → .ID .Name .Company .Email .Reason */}}
+{{ define "duplicate-panel" }}
+<div class="duplicate">
+  <p class="duplicate__title">Existing contact found</p>
+  <p class="duplicate__reason mono">{{ .Reason }}</p>
+  <label class="choice">
+    <input type="radio" name="merge_into" value="{{ .ID }}" checked>
+    <span class="choice__body">
+      <span class="choice__title">Merge into {{ .Name }}</span>
+      <span class="choice__text">{{ .Company }}{{ with .Email }} · {{ . }}{{ end }}</span>
+    </span>
+  </label>
+  <label class="choice">
+    <input type="radio" name="merge_into" value="">
+    <span class="choice__body">
+      <span class="choice__title">Create a new contact</span>
+      <span class="choice__text">Keep both records</span>
+    </span>
+  </label>
+</div>
+{{ end }}
+
+{{ define "email-row" }}
+<div class="row">
+  <input class="field__input" type="email" name="emails" value="{{ . }}" placeholder="name@domain.com" autocomplete="off">
+  <button class="btn btn--icon" type="button" aria-label="Remove email"
+          hx-on:click="this.closest('.row').remove()">{{ template "icon-x" }}</button>
+</div>
+{{ end }}
+
+{{ define "phone-row" }}
+<div class="row">
+  <input class="field__input" type="tel" name="phone_numbers" value="{{ . }}" placeholder="+33 3 80 00 00 00" autocomplete="off">
+  <button class="btn btn--icon" type="button" aria-label="Remove phone number"
+          hx-on:click="this.closest('.row').remove()">{{ template "icon-x" }}</button>
+</div>
+{{ end }}

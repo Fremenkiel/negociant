@@ -1,0 +1,76 @@
+{{/*
+  Inbox: the ingestion queue.
+  Full page:   "base"         (Nav.Active = "inbox")
+  Fragments:   "queue"        filters + list, target #queue (filter links)
+               "queue-item"   one job row, target is the row itself (status poll)
+
+  Reads: .ReviewCount, .Filter ("" | "review" | "processing" | "completed" | "failed"),
+         .Jobs[] → .ID .FileName .FileType .Kind .Status .CreatedAt .Error
+         .Usage
+*/}}
+{{ define "content" }}
+<section class="section">
+  <header class="section__header">
+    <h1 class="section__title">Ingestion queue</h1>
+    {{ if .ReviewCount }}<span class="pill pill--review">{{ .ReviewCount }} to review</span>{{ end }}
+  </header>
+
+  {{ template "queue" . }}
+</section>
+
+<section class="section">
+  {{ template "usage-panel" .Usage }}
+</section>
+{{ end }}
+
+{{ define "queue" }}
+<div id="queue" class="queue-wrap">
+  <nav class="filters" aria-label="Filter by status"
+       hx-target="#queue" hx-select="#queue" hx-swap="outerHTML" hx-push-url="true">
+    <a class="filter{{ if eq .Filter "" }} is-active{{ end }}" href="/inbox" hx-get="/inbox">All</a>
+    <a class="filter{{ if eq .Filter "review" }} is-active{{ end }}" href="/inbox?status=review" hx-get="/inbox?status=review">Review</a>
+    <a class="filter{{ if eq .Filter "processing" }} is-active{{ end }}" href="/inbox?status=processing" hx-get="/inbox?status=processing">Processing</a>
+    <a class="filter{{ if eq .Filter "completed" }} is-active{{ end }}" href="/inbox?status=completed" hx-get="/inbox?status=completed">Completed</a>
+    <a class="filter{{ if eq .Filter "failed" }} is-active{{ end }}" href="/inbox?status=failed" hx-get="/inbox?status=failed">Failed</a>
+  </nav>
+
+  {{ if .Jobs }}
+  <ul class="queue">
+    {{ range .Jobs }}{{ template "queue-item" . }}{{ end }}
+  </ul>
+  {{ else }}
+  <div class="empty">
+    <p class="empty__title">Nothing here</p>
+    <p class="empty__text">Capture a business card or upload a price list to start.</p>
+    <a class="btn btn--ghost btn--sm" href="/capture">Capture</a>
+  </div>
+  {{ end }}
+</div>
+{{ end }}
+
+{{/*
+  One job. While queued or processing, a hidden element in the row polls the
+  status and replaces the row. Return status 286 (or a finished row) to stop polling.
+  Append "review-count-oob" to the poll response when the status changes.
+*/}}
+{{ define "queue-item" }}
+<li class="queue__item" id="job-{{ .ID }}">
+  {{ if or (eq .Status "queued") (eq .Status "processing") }}
+  {{/* The poller is a separate element, so the link below inherits none of its attributes. */}}
+  <span hidden hx-get="/jobs/{{ .ID }}/status" hx-trigger="every 2s"
+        hx-target="closest li" hx-select="#job-{{ .ID }}" hx-swap="outerHTML"></span>
+  {{ end }}
+  <a class="queue__link" href="/jobs/{{ .ID }}">
+    <span class="queue__icon">{{ template "icon-file" .FileType }}</span>
+    <span class="queue__body">
+      <span class="queue__name">{{ .FileName }}</span>
+      <span class="queue__meta">
+        {{ if eq .Kind "product" }}Product extraction{{ else }}Contact extraction{{ end }}
+        {{ with .CreatedAt }}<span class="queue__time">· {{ . }}</span>{{ end }}
+      </span>
+      {{ with .Error }}<span class="queue__error">{{ . }}</span>{{ end }}
+    </span>
+    {{ template "status-pill" .Status }}
+  </a>
+</li>
+{{ end }}

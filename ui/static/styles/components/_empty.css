@@ -1,0 +1,8 @@
+.empty {
+  display: grid; justify-items: center; gap: var(--space-2);
+  padding: var(--space-10) var(--space-4); text-align: center;
+  border: 1px dashed var(--color-border); border-radius: var(--radius-md);
+}
+.empty__title { font-weight: var(--weight-medium); }
+.empty__text { color: var(--color-text-muted); font-size: var(--text-sm); max-width: 28rem; }
+.empty .btn { margin-top: var(--space-2); }

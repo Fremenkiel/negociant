@@ -1,0 +1,13 @@
+{{/*
+  Status pill. Data: string "queued" | "processing" | "review" | "completed" | "failed".
+*/}}
+{{ define "status-pill" }}
+<span class="pill pill--{{ . }}">
+  {{- if eq . "queued" }}Queued
+  {{- else if eq . "processing" }}Processing
+  {{- else if eq . "review" }}Review
+  {{- else if eq . "completed" }}Completed
+  {{- else if eq . "failed" }}Failed
+  {{- else }}{{ . }}{{ end -}}
+</span>
+{{ end }}

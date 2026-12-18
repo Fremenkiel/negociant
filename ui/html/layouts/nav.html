@@ -1,0 +1,92 @@
+{{/*
+  Navigation. Three parts, one set of data:
+    "nav"     top bar (phone: logo only) and sidebar (desktop)
+    "tabbar"  bottom bar (phone only)
+
+  The destinations are fixed: Home, Inbox, Library, Settings.
+  The data types (contacts, products, ...) come from .Nav.Collections,
+  so a new type needs no template change.
+
+  Reads: .Nav.Active       "overview" | "inbox" | "library" | "capture" | "settings"
+         .Nav.Collection   key of the open collection on a collection page, else ""
+         .Nav.ReviewCount  int
+         .Nav.Collections  []{ .Key .Label .Href .Count }
+*/}}
+{{ define "nav" }}
+<header class="topbar">
+  <a class="brand" href="/" aria-label="Négociant home">{{ template "icon-logo" }}</a>
+</header>
+
+<aside class="sidebar">
+  <a class="brand" href="/" aria-label="Négociant home">{{ template "icon-logo" }}</a>
+
+  <a class="btn btn--primary btn--block sidebar__capture" href="/capture">
+    {{ template "icon-camera" }} Capture
+  </a>
+
+  <nav class="sidebar__nav" aria-label="Main">
+    <ul class="sidebar__list">
+      <li>
+        <a class="sidebar__item{{ if eq .Nav.Active "overview" }} is-active{{ end }}" href="/"{{ if eq .Nav.Active "overview" }} aria-current="page"{{ end }}>
+          {{ template "icon-home" }}<span>Home</span>
+        </a>
+      </li>
+      <li>
+        <a class="sidebar__item{{ if eq .Nav.Active "inbox" }} is-active{{ end }}" href="/inbox"{{ if eq .Nav.Active "inbox" }} aria-current="page"{{ end }}>
+          {{ template "icon-inbox" }}<span>Inbox</span>
+          <span class="badge sidebar__count" id="review-count-side"{{ if not .Nav.ReviewCount }} hidden{{ end }}>{{ .Nav.ReviewCount }}</span>
+        </a>
+      </li>
+    </ul>
+
+    <p class="sidebar__heading">
+      <a href="/library"{{ if and (eq .Nav.Active "library") (not .Nav.Collection) }} aria-current="page" class="is-active"{{ end }}>Library</a>
+    </p>
+    <ul class="sidebar__list">
+      {{ range .Nav.Collections }}
+      <li>
+        <a class="sidebar__item sidebar__item--sub{{ if eq $.Nav.Collection .Key }} is-active{{ end }}" href="{{ .Href }}"{{ if eq $.Nav.Collection .Key }} aria-current="page"{{ end }}>
+          {{ template "icon-collection" .Key }}<span>{{ .Label }}</span>
+          <span class="sidebar__count mono">{{ .Count }}</span>
+        </a>
+      </li>
+      {{ end }}
+    </ul>
+  </nav>
+
+  <a class="sidebar__item sidebar__settings{{ if eq .Nav.Active "settings" }} is-active{{ end }}" href="/settings"{{ if eq .Nav.Active "settings" }} aria-current="page"{{ end }}>
+    {{ template "icon-gear" }}<span>Settings</span>
+  </a>
+</aside>
+{{ end }}
+
+{{ define "tabbar" }}
+<nav class="tabbar" aria-label="Main">
+  <a class="tabbar__item{{ if eq .Nav.Active "overview" }} is-active{{ end }}" href="/"{{ if eq .Nav.Active "overview" }} aria-current="page"{{ end }}>
+    {{ template "icon-home" }}<span>Home</span>
+  </a>
+  <a class="tabbar__item{{ if eq .Nav.Active "inbox" }} is-active{{ end }}" href="/inbox"{{ if eq .Nav.Active "inbox" }} aria-current="page"{{ end }}>
+    <span class="tabbar__icon">
+      {{ template "icon-inbox" }}
+      <span class="badge tabbar__badge" id="review-count-tab"{{ if not .Nav.ReviewCount }} hidden{{ end }}>{{ .Nav.ReviewCount }}</span>
+    </span>
+    <span>Inbox</span>
+  </a>
+  <a class="tabbar__item{{ if eq .Nav.Active "library" }} is-active{{ end }}" href="/library"{{ if eq .Nav.Active "library" }} aria-current="page"{{ end }}>
+    {{ template "icon-library" }}<span>Library</span>
+  </a>
+  <a class="tabbar__item{{ if eq .Nav.Active "settings" }} is-active{{ end }}" href="/settings"{{ if eq .Nav.Active "settings" }} aria-current="page"{{ end }}>
+    {{ template "icon-gear" }}<span>Settings</span>
+  </a>
+</nav>
+{{ end }}
+
+{{/*
+  Out-of-band update for both review badges (sidebar and bottom bar).
+  Append it to any response that changes the number of jobs in review.
+  Data: int.
+*/}}
+{{ define "review-count-oob" }}
+<span class="badge sidebar__count" id="review-count-side" hx-swap-oob="true"{{ if not . }} hidden{{ end }}>{{ . }}</span>
+<span class="badge tabbar__badge" id="review-count-tab" hx-swap-oob="true"{{ if not . }} hidden{{ end }}>{{ . }}</span>
+{{ end }}
