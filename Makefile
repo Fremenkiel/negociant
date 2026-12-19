@@ -1,12 +1,8 @@
 # Makefile
 
-.PHONY: generate db-status db-up db-down test dev
+.PHONY: db-status db-up db-down
 
 DATABASE_PATH ?= db.sqlite
-
-# Generates all sqlc models
-generate:
-	sqlc generate
 
 # Checks what migrations have been applied
 db-status:
@@ -19,11 +15,3 @@ db-up:
 # Rolls back the most recent migration
 db-down:
 	goose -dir db/migrations sqlite3 "$(DATABASE_PATH)" down
-
-# Run all tests in the project quietly
-test:
-	go test ./...
-
-# Development
-dev:
-	APP_ENV=development go run ./cmd/server/main.go
