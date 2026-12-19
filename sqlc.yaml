@@ -1,0 +1,72 @@
+version: "2"
+
+sql:
+  # Jobs Domain
+  - engine: "sqlite"
+    schema: "db/migrations/"
+    queries: "internal/job/queries.sql"
+    gen:
+      go:
+        package: "job"
+        out: "internal/job"
+        emit_interface: true
+        emit_empty_slices: true
+        omit_unused_structs: true
+        emit_json_tags: true
+        output_querier_file_name: "repository.go"
+
+  # Usage Domain
+  - engine: "sqlite"
+    schema: "db/migrations/"
+    queries: "internal/usage/queries.sql"
+    gen:
+      go:
+        package: "usage"
+        out: "internal/usage"
+        emit_interface: true
+        emit_empty_slices: true
+        omit_unused_structs: true
+        emit_json_tags: true
+        output_querier_file_name: "repository.go"
+
+  # Settings Domain
+  - engine: "sqlite"
+    schema: "db/migrations/"
+    queries: "internal/settings/queries.sql"
+    gen:
+      go:
+        package: "settings"
+        out: "internal/settings"
+        emit_interface: true
+        emit_empty_slices: true
+        omit_unused_structs: true
+        emit_json_tags: true
+        output_querier_file_name: "repository.go"
+
+  # Product Domain
+  - engine: "sqlite"
+    schema: "db/migrations/"
+    queries: "internal/product/queries.sql"
+    gen:
+      go:
+        package: "product"
+        out: "internal/product"
+        emit_interface: true
+        emit_empty_slices: true
+        omit_unused_structs: true
+        emit_json_tags: true
+        output_querier_file_name: "repository.go"
+
+  # Tasting Domain
+  - engine: "sqlite"
+    schema: "db/migrations/"
+    queries: "internal/tasting/queries.sql"
+    gen:
+      go:
+        package: "tasting"
+        out: "internal/tasting"
+        emit_interface: true
+        emit_empty_slices: true
+        omit_unused_structs: true
+        emit_json_tags: true
+        output_querier_file_name: "repository.go"

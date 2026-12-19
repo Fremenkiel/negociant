@@ -1,10 +1,12 @@
 {{/*
-  Catalogue: products extracted from supplier price lists (phase 2).
+  Catalogue: every wine from a price list or a tasting. The same wine from several
+  suppliers is one row with one offer per supplier, cheapest first. A row opens the wine page.
   Full page:   "base"            (Nav.Active = "library", Nav.Collection = "products")
   Fragments:   "product-table"   target #product-table (search as you type)
 
-  Reads: .Query, .Total,
-         .Products[] → .ID .Producer .Name .Vintage .Volume .NetPrice .Currency .Supplier .UpdatedAt
+  Reads: .Query, .Total, .MergeCount (open merge suggestions),
+         .Products[] → .ID .URL .Producer .Name .Vintage .Volume .Score ("" if not tasted)
+                       .Offers[] → .Supplier .SupplierURL .NetPrice .Currency
 */}}
 {{ define "content" }}
 <section class="section">
@@ -13,6 +15,13 @@
     <h1 class="section__title">Catalogue</h1>
     <span class="section__count mono">{{ .Total }}</span>
   </header>
+
+  {{ if .MergeCount }}
+  <div class="duplicate">
+    <p class="duplicate__title">Probable duplicates: {{ .MergeCount }}</p>
+    <a class="btn btn--ghost btn--sm" href="/catalogue/merges">Review merge suggestions</a>
+  </div>
+  {{ end }}
 
   <form class="search" method="get" action="/catalogue" role="search">
     <span class="search__icon">{{ template "icon-search" }}</span>
@@ -38,19 +47,28 @@
         <th scope="col">Cuvée</th>
         <th scope="col" class="num">Vintage</th>
         <th scope="col" class="num">Volume</th>
-        <th scope="col" class="num">Net price</th>
-        <th scope="col">Supplier</th>
+        <th scope="col">Offers</th>
+        <th scope="col" class="num">Score</th>
       </tr>
     </thead>
     <tbody>
       {{ range .Products }}
-      <tr>
+      <tr data-row-link>
         <td>{{ .Producer }}</td>
-        <td class="table__strong">{{ .Name }}</td>
+        <td class="table__strong"><a href="{{ .URL }}">{{ .Name }}</a></td>
         <td class="num mono">{{ .Vintage }}</td>
         <td class="num mono">{{ .Volume }}</td>
-        <td class="num mono">{{ .NetPrice }} <span class="muted">{{ .Currency }}</span></td>
-        <td class="muted">{{ .Supplier }}</td>
+        <td>
+          <ul class="offers">
+            {{ range .Offers }}
+            <li class="offers__item">
+              <a class="muted" href="{{ .SupplierURL }}">{{ .Supplier }}</a>
+              <span class="mono">{{ .NetPrice }} <span class="muted">{{ .Currency }}</span></span>
+            </li>
+            {{ end }}
+          </ul>
+        </td>
+        <td class="num mono">{{ .Score }}</td>
       </tr>
       {{ end }}
     </tbody>
@@ -62,8 +80,8 @@
   {{ else }}
   <div class="empty">
     <p class="empty__title">The catalogue is empty</p>
-    <p class="empty__text">Upload a supplier price list (PDF, XLSX or CSV) to add products.</p>
-    <a class="btn btn--ghost btn--sm" href="/capture?kind=product">Upload price list</a>
+    <p class="empty__text">Upload the price list or the tasting notes of a visit to add wines.</p>
+    <a class="btn btn--ghost btn--sm" href="/capture">New visit</a>
   </div>
   {{ end }}
 </div>

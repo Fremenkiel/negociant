@@ -22,7 +22,7 @@
   <div class="empty">
     <p class="empty__title">No activity yet</p>
     <p class="empty__text">Photograph a business card to create your first contact.</p>
-    <a class="btn btn--primary btn--sm" href="/capture">Capture a card</a>
+    <a class="btn btn--primary btn--sm" href="/capture">New visit</a>
   </div>
   {{ end }}
 </section>
@@ -60,9 +60,9 @@
   <a class="queue__link" href="/jobs/{{ .ID }}">
     <span class="queue__icon">{{ template "icon-file" .FileType }}</span>
     <span class="queue__body">
-      <span class="queue__name">{{ .FileName }}</span>
+      <span class="queue__name">{{ .Title }}</span>
       <span class="queue__meta">
-        {{ if eq .Kind "product" }}Product extraction{{ else }}Contact extraction{{ end }}
+        Visit
         {{ with .CreatedAt }}<span class="queue__time">· {{ . }}</span>{{ end }}
       </span>
     </span>

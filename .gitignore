@@ -27,8 +27,21 @@ go.work
 go.work.sum
 
 # env file
-.env
+.env*
+
+tmp
+.DS_Store
 
 # Editor/IDE
 # .idea/
 # .vscode/
+
+# Secrets
+credentials.json
+token.json
+
+# Local SQLite database
+db.sqlite
+db.sqlite-shm
+db.sqlite-wal
+db.sqlite-journal

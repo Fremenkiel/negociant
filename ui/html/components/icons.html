@@ -34,6 +34,12 @@
 </svg>
 {{ end }}
 
+{{ define "icon-glass" }}
+<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M7 3h10l-.5 5.5a4.5 4.5 0 0 1-9 0z"/><path d="M7.3 7h9.4M12 13v7M8 20.5h8"/>
+</svg>
+{{ end }}
+
 {{ define "icon-gear" }}
 <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
   <circle cx="12" cy="12" r="3"/>
@@ -97,5 +103,5 @@
   Add a case here when you add a collection with its own icon.
 */}}
 {{ define "icon-collection" }}
-{{ if eq . "contacts" }}{{ template "icon-card" }}{{ else if eq . "products" }}{{ template "icon-sheet" }}{{ else }}{{ template "icon-doc" }}{{ end }}
+{{ if eq . "contacts" }}{{ template "icon-card" }}{{ else if eq . "products" }}{{ template "icon-glass" }}{{ else }}{{ template "icon-doc" }}{{ end }}
 {{ end }}

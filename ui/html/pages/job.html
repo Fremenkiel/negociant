@@ -1,41 +1,53 @@
 {{/*
-  Job: one uploaded file. The page has three states:
+  Job: one visit. The page has three states:
     queued / processing   a waiting panel that polls this page every 2 s
-    review / failed       the review form (contact or product, by .Job.Kind)
-    completed             the same form, read only, with a link to the result
+    review / failed       the review form: the supplier, each price list and each tasted wine
+    completed             the same form, read only, with links to the results
 
   Full page:   "base"             (Nav.Active = "inbox")
   Fragments:   "job"              the whole job, target #job (the processing poll selects it)
                "job-form"         the review form, target #job-form (422 on validation errors)
-               "contact-fields"   contact review fields
-               "product-fields"   product review: column mapping + extracted rows
+               "contact-fields"   the supplier fields
+               "price-list"       one price list: prices, column mapping and preview rows
+               "tasting-entry"    one tasted wine
                "duplicate-panel"  the "Existing contact found" choice
                "email-row"        one email input, data: string. Returned by GET /jobs/rows/email
                "phone-row"        one phone input, data: string. Returned by GET /jobs/rows/phone
 
-  Reads: .Job → .ID .FileName .FileType .Kind ("contact" | "product") .Status .Error
-                .ImageURL .Context .Attachments[] → .Name .Size
-                .ResultURL (completed: link to the contact or the catalogue)
+  Reads: .Job → .ID .Title .FileName .FileType .Status .Error .Context
+                .CardURLs[] (photos of the business card) .Files[] → .Name .Size .Role
+                .ContactURL .CatalogueURL (completed: links to the results, "" if none)
                 .Meta → .Model .PromptVersion .SchemaVersion .SourceHash .Tokens .Cost .Duration
-           contact jobs:
+                .HasSupplier (show the supplier form)
                 .Contact → .FirstName .LastName .Company .JobTitle .Emails[] .PhoneNumbers[]
                            .Website .Address .Notes
                 .Duplicate (nil if no match) → .ID .Name .Company .Email .Reason
-           product jobs:
-                .Supplier
-                .Mapping[] → .Source (column name in the file) .Field (see "field-options") .Sample
-                .Summary → .Rows .New .Changed .Unchanged
-                .Products[] (a preview, not all rows) →
-                           .Producer .Name .Vintage .Volume .NetPrice .OldPrice .Currency
-                           .Change ("new" | "changed" | "unchanged")
+                .Note: the last review note for the model
+                .PriceLists[] → .Prefix ("p0.", starts every field name) .Name
+                                .Prices → .Currency .PriceBasis ("bottle" | "case") .VatPercent .TaxIncluded
+                                .Mapping[] → .Source (column name in the file) .Field (see "field-options") .Sample
+                                .Summary → .Rows .New .Changed .Unchanged .Probable .Skipped
+                                .Products[] (a preview, not all rows) →
+                                     .Producer .Name .Vintage .Volume .NetPrice .OldPrice .Currency
+                                     .Change ("new" | "changed" | "unchanged" | "probable") .Match .Score
+                                .Errors (map[string]string, without the prefix)
+                .TastedOn (YYYY-MM-DD)
+                .Tastings[] → .Prefix ("t0.", starts every field name) .Heading .BottleURLs[]
+                              .Producer .Name .Vintage .VolumeMl .Thoughts .Score .Skip
+                              .Match (nil if none) → .Label .Score .Listed, .UseMatch
+                              .Sections[] → .Title .Fields[] → .Name .Label .Value .Options[]
+                              .Errors (map[string]string, without the prefix)
          .Errors (map[string]string: first_name, last_name, company, job_title, emails,
-                  phone_numbers, website, address, supplier, mapping, form)
+                  phone_numbers, website, address, tasted_on, note, form)
          .CSRFToken
 
   Actions (all are plain forms, so they work without JavaScript):
-    POST /jobs/{id}          save. Contact: "merge_into" is "" (create new) or a contact id.
-                             Product: "supplier" and one "map.<Source>" field per column.
-    POST /jobs/{id}/preview  product only: apply the edited mapping, return "job-form"
+    POST /jobs/{id}          save. The supplier contact fields and "merge_into" ("" creates a new contact),
+                             per price list "p<n>.currency", "p<n>.price_basis", "p<n>.vat_percent" and
+                             one "p<n>.map.<Source>" field per column, "tasted_on", and per tasted wine
+                             the "t<n>." fields. "t<n>.use_match" is "true" to use the match.
+    POST /jobs/{id}/preview  apply the edited mappings, return "job-form"
+    POST /jobs/{id}/rework   queue the price lists again with the form values and "note"
     POST /jobs/{id}/retry    run the extraction again
     POST /jobs/{id}/discard  delete the job
 */}}
@@ -52,8 +64,8 @@
 <div class="job" id="job">
   <header class="section__header">
     <div class="job__title">
-      <h1 class="section__title mono">{{ $job.FileName }}</h1>
-      <p class="section__subtitle">{{ if eq $job.Kind "product" }}Product extraction{{ else }}Contact extraction{{ end }}</p>
+      <h1 class="section__title">{{ $job.Title }}</h1>
+      <p class="section__subtitle">Visit</p>
     </div>
     {{ template "status-pill" $job.Status }}
   </header>
@@ -64,7 +76,7 @@
         hx-target="#job" hx-select="#job" hx-swap="outerHTML"></span>
   <div class="waiting">
     <span class="spinner" aria-hidden="true"></span>
-    <p class="waiting__title">{{ if eq $job.Status "queued" }}Waiting in the queue{{ else }}Extracting {{ if eq $job.Kind "product" }}products{{ else }}contact{{ end }}{{ end }}</p>
+    <p class="waiting__title">{{ if eq $job.Status "queued" }}Waiting in the queue{{ else }}Reading the visit{{ end }}</p>
     <p class="waiting__text">This page updates when the result is ready.</p>
   </div>
   {{ end }}
@@ -79,22 +91,21 @@
 
   {{ if eq $job.Status "completed" }}
   <div class="done">
-    <p>{{ if eq $job.Kind "product" }}Products imported to the catalogue.{{ else }}Saved to your contacts.{{ end }}</p>
-    {{ with $job.ResultURL }}<a class="link" href="{{ . }}">{{ if eq $job.Kind "product" }}Open catalogue{{ else }}Open contact{{ end }} {{ template "icon-chevron" }}</a>{{ end }}
+    <p>Visit saved.</p>
+    {{ with $job.CatalogueURL }}<a class="link" href="{{ . }}">Open catalogue {{ template "icon-chevron" }}</a>{{ end }}
+    {{ with $job.ContactURL }}<a class="link" href="{{ . }}">Open supplier {{ template "icon-chevron" }}</a>{{ end }}
   </div>
   {{ end }}
 
-  <div class="review{{ if eq $job.Kind "product" }} review--wide{{ end }}">
+  <div class="review review--wide">
     <aside class="review__source">
+      {{ range $job.CardURLs }}
       <figure class="source">
-        {{ if $job.ImageURL }}
-        <a href="{{ $job.ImageURL }}" target="_blank" rel="noopener" hx-boost="false">
-          <img class="source__image" src="{{ $job.ImageURL }}" alt="Source file {{ $job.FileName }}">
+        <a href="{{ . }}" target="_blank" rel="noopener" hx-boost="false">
+          <img class="source__image" src="{{ . }}" alt="Business card">
         </a>
-        {{ else }}
-        <div class="source__placeholder">{{ template "icon-file" $job.FileType }}</div>
-        {{ end }}
       </figure>
+      {{ end }}
 
       {{ with $job.Context }}
       <div class="panel">
@@ -103,12 +114,12 @@
       </div>
       {{ end }}
 
-      {{ with $job.Attachments }}
+      {{ with $job.Files }}
       <div class="panel">
-        <h2 class="panel__title">Attachments</h2>
+        <h2 class="panel__title">Files</h2>
         <ul class="files">
           {{ range . }}
-          <li class="files__item">{{ template "icon-doc" }}<span class="mono">{{ .Name }}</span><span class="files__size">{{ .Size }}</span></li>
+          <li class="files__item">{{ template "icon-doc" }}<span class="mono">{{ .Name }}</span><span class="files__size">{{ .Role }} · {{ .Size }}</span></li>
           {{ end }}
         </ul>
       </div>
@@ -137,7 +148,7 @@
   {{ if ne $job.Status "completed" }}
   <div class="actionbar">
     <form method="post" action="/jobs/{{ $job.ID }}/discard"
-          hx-post="/jobs/{{ $job.ID }}/discard" hx-confirm="Discard this job? The extracted data will be deleted.">
+          hx-post="/jobs/{{ $job.ID }}/discard" hx-confirm="Discard this visit? The extracted data will be deleted.">
       <input type="hidden" name="csrf_token" value="{{ .CSRFToken }}">
       <button class="btn btn--danger" type="submit">Discard</button>
     </form>
@@ -146,9 +157,7 @@
       <input type="hidden" name="csrf_token" value="{{ .CSRFToken }}">
       <button class="btn btn--ghost" type="submit">Retry</button>
     </form>
-    <button class="btn btn--primary actionbar__main" type="submit" form="job-form">
-      {{ if eq $job.Kind "product" }}Import products{{ else if $job.Duplicate }}Save{{ else }}Save contact{{ end }}
-    </button>
+    <button class="btn btn--primary actionbar__main" type="submit" form="job-form">Save visit</button>
     {{ end }}
   </div>
   {{ end }}
@@ -164,7 +173,58 @@
   {{ with .Errors.form }}<div class="error" role="alert"><p class="error__message">{{ . }}</p></div>{{ end }}
 
   <fieldset class="fieldset"{{ if eq $job.Status "completed" }} disabled{{ end }}>
-    {{ if eq $job.Kind "product" }}{{ template "product-fields" . }}{{ else }}{{ template "contact-fields" . }}{{ end }}
+    {{ if $job.PriceLists }}
+    <div class="panel">
+      <div class="panel__header">
+        <h2 class="panel__title">Note for the model</h2>
+        <button class="btn btn--ghost btn--sm" type="submit"
+                formaction="/jobs/{{ $job.ID }}/rework" hx-post="/jobs/{{ $job.ID }}/rework">
+          Rework
+        </button>
+      </div>
+      <textarea class="field__input" id="note" name="note" rows="2"
+                placeholder="The supplier is Cave Lafayette in Beaune, not the producer on the letterhead.">{{ $job.Note }}</textarea>
+      <p class="form__hint">Rework sends this note and your corrections to the model for each price list. The files are not read again.</p>
+      {{ template "field-error" .Errors.note }}
+    </div>
+    {{ end }}
+
+    {{ if $job.HasSupplier }}
+    <div class="panel">
+      <h2 class="panel__title">Supplier</h2>
+      {{ template "contact-fields" . }}
+    </div>
+    {{ end }}
+
+    {{ if $job.PriceLists }}
+    <div class="panel__header">
+      <h2 class="panel__title">Price lists</h2>
+      <button class="btn btn--ghost btn--sm" type="submit"
+              formaction="/jobs/{{ $job.ID }}/preview" hx-post="/jobs/{{ $job.ID }}/preview">
+        Preview
+      </button>
+    </div>
+    {{ range $job.PriceLists }}{{ template "price-list" . }}{{ end }}
+    {{ end }}
+
+    {{ if $job.Tastings }}
+    <div class="panel__header">
+      <h2 class="panel__title">Tasted wines</h2>
+    </div>
+    <div class="field">
+      <label class="field__label" for="tasted_on">Tasted on</label>
+      <input class="field__input mono" type="date" id="tasted_on" name="tasted_on" value="{{ $job.TastedOn }}">
+      {{ template "field-error" .Errors.tasted_on }}
+    </div>
+    {{ range $job.Tastings }}{{ template "tasting-entry" . }}{{ end }}
+    {{ end }}
+
+    {{ if not (or $job.HasSupplier $job.PriceLists $job.Tastings) }}
+    <div class="empty">
+      <p class="empty__title">Nothing found</p>
+      <p class="empty__text">Retry the extraction, or discard the visit.</p>
+    </div>
+    {{ end }}
   </fieldset>
 </form>
 {{ end }}
@@ -227,7 +287,7 @@
 
 <div class="field">
   <label class="field__label" for="website">Website</label>
-  <input class="field__input" id="website" name="website" type="url" value="{{ $c.Website }}" autocomplete="off">
+  <input class="field__input" id="website" name="website" inputmode="url" value="{{ $c.Website }}" autocomplete="off">
   {{ template "field-error" .Errors.website }}
 </div>
 
@@ -244,83 +304,201 @@
 {{ end }}
 
 {{/*
-  Product review. The model maps the file's columns to catalogue fields once,
-  and code applies that mapping to every row (see the chat). The user can fix
-  a column and preview the result before the import.
+  One price list. The model maps the columns of the file once, and code applies the mapping to every row.
+  The user can fix a column and preview the result before the import. Data: one .Job.PriceLists item.
 */}}
-{{ define "product-fields" }}
-{{ $job := .Job }}
-<div class="field">
-  <label class="field__label" for="supplier">Supplier</label>
-  <input class="field__input" id="supplier" name="supplier" value="{{ $job.Supplier }}" autocomplete="off">
-  {{ template "field-error" .Errors.supplier }}
-</div>
-
+{{ define "price-list" }}
+{{ $p := .Prefix }}
 <div class="panel">
-  <div class="panel__header">
-    <h2 class="panel__title">Column mapping</h2>
-    <button class="btn btn--ghost btn--sm" type="submit"
-            formaction="/jobs/{{ $job.ID }}/preview" hx-post="/jobs/{{ $job.ID }}/preview">
-      Preview
-    </button>
+  <h3 class="panel__title mono">{{ .Name }}</h3>
+  <div class="grid-2">
+    <div class="field">
+      <label class="field__label" for="{{ $p }}currency">Currency</label>
+      <input class="field__input mono" id="{{ $p }}currency" name="{{ $p }}currency" value="{{ .Prices.Currency }}"
+             maxlength="3" placeholder="EUR" autocomplete="off">
+      {{ template "field-error" .Errors.currency }}
+    </div>
+    <div class="field">
+      <label class="field__label" for="{{ $p }}price_basis">Price per</label>
+      <select class="field__input" id="{{ $p }}price_basis" name="{{ $p }}price_basis">
+        <option value="bottle"{{ if ne .Prices.PriceBasis "case" }} selected{{ end }}>Bottle</option>
+        <option value="case"{{ if eq .Prices.PriceBasis "case" }} selected{{ end }}>Case</option>
+      </select>
+      {{ template "field-error" .Errors.price_basis }}
+    </div>
   </div>
+  <div class="field">
+    <label class="field__label" for="{{ $p }}vat_percent">VAT included, in percent</label>
+    <input class="field__input mono" id="{{ $p }}vat_percent" name="{{ $p }}vat_percent" value="{{ .Prices.VatPercent }}"
+           inputmode="decimal" placeholder="Empty when the prices are without VAT" autocomplete="off">
+    <input type="hidden" name="{{ $p }}tax_included" value="{{ .Prices.TaxIncluded }}">
+    {{ if and .Prices.TaxIncluded (not .Prices.VatPercent) }}
+    <p class="form__hint">The list says that the prices include VAT. Enter the rate, so the catalogue stores the price without VAT.</p>
+    {{ end }}
+    {{ template "field-error" .Errors.vat_percent }}
+  </div>
+
+  <h3 class="tasting__section">Column mapping</h3>
   <div class="mapping">
-    {{ range $job.Mapping }}
+    {{ range .Mapping }}
     <div class="mapping__row">
       <span class="mapping__source">
         <span class="mono">{{ .Source }}</span>
         {{ with .Sample }}<span class="mapping__sample">{{ . }}</span>{{ end }}
       </span>
       <span class="mapping__arrow" aria-hidden="true">→</span>
-      <select class="field__input mono" name="map.{{ .Source }}" aria-label="Field for column {{ .Source }}">
+      <select class="field__input mono" name="{{ $p }}map.{{ .Source }}" aria-label="Field for column {{ .Source }}">
         {{ template "field-options" .Field }}
       </select>
     </div>
     {{ end }}
   </div>
   {{ template "field-error" .Errors.mapping }}
-</div>
 
-{{ with $job.Summary }}
-<div class="summary">
-  <span class="mono">{{ .Rows }} rows</span>
-  <span class="pill pill--completed">{{ .New }} new</span>
-  <span class="pill pill--review">{{ .Changed }} price changes</span>
-  <span class="pill">{{ .Unchanged }} unchanged</span>
+  {{ with .Summary }}
+  <div class="summary">
+    <span class="mono">{{ .Rows }} wines</span>
+    <span class="pill pill--completed">{{ .New }} new</span>
+    {{ if .Probable }}<span class="pill pill--processing">{{ .Probable }} probable duplicates</span>{{ end }}
+    <span class="pill pill--review">{{ .Changed }} price changes</span>
+    <span class="pill">{{ .Unchanged }} unchanged</span>
+    {{ if .Skipped }}<span class="muted">{{ .Skipped }} rows without a name or a price skipped</span>{{ end }}
+  </div>
+  {{ end }}
+
+  {{ if .Products }}
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th scope="col">Producer</th>
+          <th scope="col">Cuvée</th>
+          <th scope="col" class="num">Vintage</th>
+          <th scope="col" class="num">Volume</th>
+          <th scope="col" class="num">Net price</th>
+          <th scope="col">Change</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{ range .Products }}
+        <tr>
+          <td>{{ .Producer }}</td>
+          <td class="table__strong">{{ .Name }}</td>
+          <td class="num mono">{{ .Vintage }}</td>
+          <td class="num mono">{{ .Volume }}</td>
+          <td class="num mono">
+            {{ if eq .Change "changed" }}<s class="muted">{{ .OldPrice }}</s> {{ end }}{{ .NetPrice }} <span class="muted">{{ .Currency }}</span>
+          </td>
+          <td>
+            {{ if eq .Change "new" }}<span class="pill pill--completed">New</span>
+            {{ else if eq .Change "probable" }}<span class="pill pill--processing" title="{{ .Score }} similar">Like {{ .Match }}</span>
+            {{ else if eq .Change "changed" }}<span class="pill pill--review">Price</span>
+            {{ else }}<span class="pill">Same</span>{{ end }}
+          </td>
+        </tr>
+        {{ end }}
+      </tbody>
+    </table>
+  </div>
+  {{ end }}
 </div>
 {{ end }}
 
-<div class="table-wrap">
-  <table class="table">
-    <thead>
-      <tr>
-        <th scope="col">Producer</th>
-        <th scope="col">Cuvée</th>
-        <th scope="col" class="num">Vintage</th>
-        <th scope="col" class="num">Volume</th>
-        <th scope="col" class="num">Net price</th>
-        <th scope="col">Change</th>
-      </tr>
-    </thead>
-    <tbody>
-      {{ range $job.Products }}
-      <tr>
-        <td>{{ .Producer }}</td>
-        <td class="table__strong">{{ .Name }}</td>
-        <td class="num mono">{{ .Vintage }}</td>
-        <td class="num mono">{{ .Volume }}</td>
-        <td class="num mono">
-          {{ if eq .Change "changed" }}<s class="muted">{{ .OldPrice }}</s> {{ end }}{{ .NetPrice }} <span class="muted">{{ .Currency }}</span>
-        </td>
-        <td>
-          {{ if eq .Change "new" }}<span class="pill pill--completed">New</span>
-          {{ else if eq .Change "changed" }}<span class="pill pill--review">Price</span>
-          {{ else }}<span class="pill">Same</span>{{ end }}
-        </td>
-      </tr>
+{{/* One tasted wine. Data: one .Job.Tastings item. */}}
+{{ define "tasting-entry" }}
+{{ $p := .Prefix }}
+<div class="panel tasting">
+  <div class="panel__header">
+    <h2 class="panel__title">{{ or .Heading "Bottle without a note" }}</h2>
+    <label class="tasting__skip">
+      <input type="checkbox" name="{{ $p }}skip" value="true"{{ if .Skip }} checked{{ end }}> Skip
+    </label>
+  </div>
+
+  {{ with .BottleURLs }}
+  <div class="tasting__bottles">
+    {{ range . }}
+    <a href="{{ . }}" target="_blank" rel="noopener" hx-boost="false"><img class="tasting__bottle" src="{{ . }}" alt="Bottle photo"></a>
+    {{ end }}
+  </div>
+  {{ end }}
+
+  <div class="grid-2">
+    <div class="field">
+      <label class="field__label" for="{{ $p }}producer">Producer</label>
+      <input class="field__input" id="{{ $p }}producer" name="{{ $p }}producer" value="{{ .Producer }}" autocomplete="off">
+    </div>
+    <div class="field">
+      <label class="field__label" for="{{ $p }}name">Cuvée</label>
+      <input class="field__input" id="{{ $p }}name" name="{{ $p }}name" value="{{ .Name }}" autocomplete="off">
+      {{ template "field-error" .Errors.name }}
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="field">
+      <label class="field__label" for="{{ $p }}vintage">Vintage</label>
+      <input class="field__input mono" id="{{ $p }}vintage" name="{{ $p }}vintage" value="{{ .Vintage }}" inputmode="numeric" autocomplete="off">
+      {{ template "field-error" .Errors.vintage }}
+    </div>
+    <div class="field">
+      <label class="field__label" for="{{ $p }}volume_ml">Volume in ml</label>
+      <input class="field__input mono" id="{{ $p }}volume_ml" name="{{ $p }}volume_ml" value="{{ .VolumeMl }}" inputmode="numeric" autocomplete="off">
+      {{ template "field-error" .Errors.volume_ml }}
+    </div>
+  </div>
+
+  {{ with .Match }}
+  <div class="duplicate">
+    <p class="duplicate__title">{{ if .Listed }}Wine found on the price list{{ else }}Wine found in the catalogue{{ end }}</p>
+    <label class="choice">
+      <input type="radio" name="{{ $p }}use_match" value="true"{{ if $.UseMatch }} checked{{ end }}>
+      <span class="choice__body">
+        <span class="choice__title">{{ .Label }}</span>
+        <span class="choice__text">{{ .Score }} similar. {{ if .Listed }}The tasting goes to the wine of the price list{{ else }}Shows the prices of its suppliers{{ end }}</span>
+      </span>
+    </label>
+    <label class="choice">
+      <input type="radio" name="{{ $p }}use_match" value=""{{ if not $.UseMatch }} checked{{ end }}>
+      <span class="choice__body">
+        <span class="choice__title">Add as a new wine</span>
+        <span class="choice__text">The wine is another wine</span>
+      </span>
+    </label>
+  </div>
+  {{ end }}
+
+  {{ range .Sections }}
+  <h3 class="tasting__section">{{ .Title }}</h3>
+  <div class="tasting__grid">
+    {{ range .Fields }}
+    <div class="field">
+      <label class="field__label" for="{{ .Name }}">{{ .Label }}</label>
+      {{ if .Options }}
+      <select class="field__input" id="{{ .Name }}" name="{{ .Name }}">
+        <option value=""></option>
+        {{ $value := .Value }}
+        {{ range .Options }}<option value="{{ . }}"{{ if eq . $value }} selected{{ end }}>{{ . }}</option>{{ end }}
+      </select>
+      {{ else }}
+      <input class="field__input" id="{{ .Name }}" name="{{ .Name }}" value="{{ .Value }}" autocomplete="off">
       {{ end }}
-    </tbody>
-  </table>
+    </div>
+    {{ end }}
+  </div>
+  {{ end }}
+
+  <h3 class="tasting__section">Your review</h3>
+  <div class="field">
+    <label class="field__label" for="{{ $p }}thoughts">Thoughts</label>
+    <textarea class="field__input" id="{{ $p }}thoughts" name="{{ $p }}thoughts" rows="3"
+              placeholder="Tight now. Buy for the cellar if the price is under 60 EUR.">{{ .Thoughts }}</textarea>
+  </div>
+  <div class="field tasting__score">
+    <label class="field__label" for="{{ $p }}score">Score out of 100</label>
+    <input class="field__input mono" id="{{ $p }}score" name="{{ $p }}score" value="{{ .Score }}" inputmode="numeric" autocomplete="off">
+    {{ template "field-error" .Errors.score }}
+  </div>
 </div>
 {{ end }}
 
@@ -328,6 +506,8 @@
 {{ define "field-options" }}
 <option value="ignore"{{ if eq . "ignore" }} selected{{ end }}>ignore</option>
 <option value="supplier_sku"{{ if eq . "supplier_sku" }} selected{{ end }}>supplier_sku</option>
+<option value="lwin"{{ if eq . "lwin" }} selected{{ end }}>lwin</option>
+<option value="gtin"{{ if eq . "gtin" }} selected{{ end }}>gtin</option>
 <option value="producer"{{ if eq . "producer" }} selected{{ end }}>producer</option>
 <option value="product_name"{{ if eq . "product_name" }} selected{{ end }}>product_name</option>
 <option value="vintage"{{ if eq . "vintage" }} selected{{ end }}>vintage</option>
@@ -344,7 +524,7 @@
   <label class="choice">
     <input type="radio" name="merge_into" value="{{ .ID }}" checked>
     <span class="choice__body">
-      <span class="choice__title">Merge into {{ .Name }}</span>
+      <span class="choice__title">Merge into {{ or .Name .Company }}</span>
       <span class="choice__text">{{ .Company }}{{ with .Email }} · {{ . }}{{ end }}</span>
     </span>
   </label>

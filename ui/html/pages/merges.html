@@ -1,0 +1,72 @@
+{{/*
+  Merge suggestions: pairs of wines that are probably the same wine.
+  An import combines a wine by itself only when it is sure: the same LWIN, barcode,
+  supplier SKU or normalized name. A pair that is only similar waits here for the user.
+  Full page:   "base"   (Nav.Active = "library", Nav.Collection = "products")
+
+  Reads: .Suggestions[] → .ID .Score
+                          .Wine  (the new wine)              → .Producer .Name .Vintage .Volume .Suppliers
+                          .Match (the wine that is kept)     → the same fields
+
+  Actions (plain forms, so they work without JavaScript):
+    POST /catalogue/merges/{id}           merge .Wine into .Match
+    POST /catalogue/merges/{id}/dismiss   keep both. The pair is never suggested again.
+*/}}
+{{ define "content" }}
+<section class="section">
+  <a class="back" href="/catalogue">{{ template "icon-chevron" }} Catalogue</a>
+  <header class="section__header">
+    <h1 class="section__title">Merge suggestions</h1>
+    <span class="section__count mono">{{ len .Suggestions }}</span>
+  </header>
+
+  {{ if .Suggestions }}
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th scope="col">New wine</th>
+          <th scope="col">In the catalogue</th>
+          <th scope="col" class="num">Vintage</th>
+          <th scope="col" class="num">Volume</th>
+          <th scope="col" class="num">Similar</th>
+          <th scope="col"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {{ range .Suggestions }}
+        <tr>
+          <td>
+            <span class="table__strong">{{ .Wine.Producer }} {{ .Wine.Name }}</span><br>
+            <span class="muted">{{ .Wine.Suppliers }}</span>
+          </td>
+          <td>
+            <span class="table__strong">{{ .Match.Producer }} {{ .Match.Name }}</span><br>
+            <span class="muted">{{ .Match.Suppliers }}</span>
+          </td>
+          <td class="num mono">{{ .Match.Vintage }}</td>
+          <td class="num mono">{{ .Match.Volume }}</td>
+          <td class="num mono">{{ .Score }}</td>
+          <td class="num">
+            <form class="inline" method="post" action="/catalogue/merges/{{ .ID }}" hx-post="/catalogue/merges/{{ .ID }}">
+              <input type="hidden" name="csrf_token" value="{{ $.CSRFToken }}">
+              <button class="btn btn--primary btn--sm" type="submit">Merge</button>
+            </form>
+            <form class="inline" method="post" action="/catalogue/merges/{{ .ID }}/dismiss" hx-post="/catalogue/merges/{{ .ID }}/dismiss">
+              <input type="hidden" name="csrf_token" value="{{ $.CSRFToken }}">
+              <button class="btn btn--ghost btn--sm" type="submit">Not the same</button>
+            </form>
+          </td>
+        </tr>
+        {{ end }}
+      </tbody>
+    </table>
+  </div>
+  {{ else }}
+  <div class="empty">
+    <p class="empty__title">No merge suggestions</p>
+    <p class="empty__text">Each wine in the catalogue is a different wine.</p>
+  </div>
+  {{ end }}
+</section>
+{{ end }}

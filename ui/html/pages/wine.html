@@ -1,0 +1,138 @@
+{{/*
+  Wine: one wine of the catalogue. The offers of every supplier, the price history,
+  and every tasting of the wine with its WSET notes and your review.
+  Full page:   "base"   (Nav.Active = "library", Nav.Collection = "products")
+
+  Reads: .Wine → .ID .Producer .Name .Vintage .Volume
+         .ImageURL (the bottle photo of the newest tasting, "" if none)
+         .Offers[] → .Supplier .SupplierURL .NetPrice .Currency .UpdatedAt   (cheapest first)
+         .Prices[] → .Supplier .SupplierURL .NetPrice .Currency .Date        (newest first)
+         .Tastings[] → .ID .TastedOn .Heading .Thoughts .Score .ImageURL
+                       .Sections[] → .Title .Fields[] → .Label .Value   (only the noted fields)
+                       .Errors (map[string]string: score)
+
+  Actions (one plain form per tasting, so it works without JavaScript):
+    POST /catalogue/tastings/{id}   "wine_id", "thoughts" and "score". Opens the page again with a toast.
+*/}}
+{{ define "content" }}
+{{ $w := .Wine }}
+<section class="section">
+  <a class="back" href="/catalogue">{{ template "icon-chevron" }} Catalogue</a>
+  <header class="section__header">
+    <div class="job__title">
+      <h1 class="section__title">{{ $w.Producer }} {{ $w.Name }}</h1>
+      <p class="section__subtitle mono">{{ $w.Vintage }} · {{ $w.Volume }}</p>
+    </div>
+  </header>
+
+  <div class="review">
+    <aside class="review__source">
+      {{ with .ImageURL }}
+      <figure class="source">
+        <a href="{{ . }}" target="_blank" rel="noopener" hx-boost="false">
+          <img class="source__image" src="{{ . }}" alt="Bottle photo">
+        </a>
+      </figure>
+      {{ end }}
+
+      <div class="panel">
+        <h2 class="panel__title">Suppliers</h2>
+        {{ if .Offers }}
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th scope="col">Supplier</th>
+                <th scope="col" class="num">Net price</th>
+                <th scope="col" class="num">Updated</th>
+              </tr>
+            </thead>
+            <tbody>
+              {{ range .Offers }}
+              <tr data-row-link>
+                <td><a href="{{ .SupplierURL }}">{{ .Supplier }}</a></td>
+                <td class="num mono">{{ .NetPrice }} <span class="muted">{{ .Currency }}</span></td>
+                <td class="num mono">{{ .UpdatedAt }}</td>
+              </tr>
+              {{ end }}
+            </tbody>
+          </table>
+        </div>
+        {{ else }}
+        <p class="panel__text muted">No supplier offers this wine yet. A price list with this wine adds its price here.</p>
+        {{ end }}
+      </div>
+
+      {{ with .Prices }}
+      <div class="panel">
+        <h2 class="panel__title">Price history</h2>
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th scope="col" class="num">Date</th>
+                <th scope="col">Supplier</th>
+                <th scope="col" class="num">Net price</th>
+              </tr>
+            </thead>
+            <tbody>
+              {{ range . }}
+              <tr data-row-link>
+                <td class="num mono">{{ .Date }}</td>
+                <td><a class="muted" href="{{ .SupplierURL }}">{{ .Supplier }}</a></td>
+                <td class="num mono">{{ .NetPrice }} <span class="muted">{{ .Currency }}</span></td>
+              </tr>
+              {{ end }}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      {{ end }}
+    </aside>
+
+    <div class="review__fields">
+      {{ range $t := .Tastings }}
+      <div class="panel tasting">
+        <div class="panel__header">
+          <h2 class="panel__title">Tasted {{ $t.TastedOn }}</h2>
+          {{ with $t.Score }}<span class="tasting__badge mono">{{ . }}</span>{{ end }}
+        </div>
+        {{ with $t.Heading }}<p class="panel__text muted">{{ . }}</p>{{ end }}
+
+        {{ range $t.Sections }}
+        <h3 class="tasting__section">{{ .Title }}</h3>
+        <dl class="meta">
+          {{ range .Fields }}<div class="meta__row"><dt>{{ .Label }}</dt><dd>{{ .Value }}</dd></div>{{ end }}
+        </dl>
+        {{ else }}
+        <p class="panel__text muted">The note has no WSET fields.</p>
+        {{ end }}
+
+        <form class="form" method="post" action="/catalogue/tastings/{{ $t.ID }}" hx-post="/catalogue/tastings/{{ $t.ID }}"
+              hx-target="#main" hx-select="#main" hx-swap="outerHTML">
+          <input type="hidden" name="csrf_token" value="{{ $.CSRFToken }}">
+          <input type="hidden" name="wine_id" value="{{ $w.ID }}">
+          <h3 class="tasting__section">Your review</h3>
+          <div class="field">
+            <label class="field__label" for="thoughts-{{ $t.ID }}">Thoughts</label>
+            <textarea class="field__input" id="thoughts-{{ $t.ID }}" name="thoughts" rows="3">{{ $t.Thoughts }}</textarea>
+          </div>
+          <div class="field tasting__score">
+            <label class="field__label" for="score-{{ $t.ID }}">Score out of 100</label>
+            <input class="field__input mono" id="score-{{ $t.ID }}" name="score" value="{{ $t.Score }}" inputmode="numeric" autocomplete="off">
+            {{ template "field-error" $t.Errors.score }}
+          </div>
+          <button class="btn btn--ghost btn--sm" type="submit">Save review</button>
+        </form>
+      </div>
+      {{ else }}
+      <div class="empty">
+        <p class="empty__title">Not tasted yet</p>
+        <p class="empty__text">Upload the notes of a visit with this wine to add your tasting.</p>
+        <a class="btn btn--ghost btn--sm" href="/capture">New visit</a>
+      </div>
+      {{ end }}
+    </div>
+  </div>
+</section>
+{{ end }}

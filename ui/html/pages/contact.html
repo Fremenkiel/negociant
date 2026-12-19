@@ -1,14 +1,9 @@
 {{/*
-  Contact detail.
+  Contact detail. The contact comes from Google Contacts.
   Full page:   "base"   (Nav.Active = "library", Nav.Collection = "contacts")
 
   Reads: .Contact → .ID .Name .Initials .Company .JobTitle .Emails[] .PhoneNumbers[]
-                    .Website .Address .Notes .ImageURL .CreatedAt
-                    .Sync → .Provider ("Google Contacts" | "CardDAV") .Status ("synced" | "pending" | "failed") .SyncedAt
-                    .Jobs[] (same shape as the inbox)
-         .CSRFToken
-
-  Actions: POST /contacts/{id}/sync (push to the address book again)
+                    .Website .Address .Notes .GoogleURL
 */}}
 {{ define "content" }}
 {{ $c := .Contact }}
@@ -38,9 +33,6 @@
         {{ with $c.Address }}
         <div class="details__row"><dt>Address</dt><dd class="pre">{{ . }}</dd></div>
         {{ end }}
-        {{ with $c.CreatedAt }}
-        <div class="details__row"><dt>Added</dt><dd class="mono">{{ . }}</dd></div>
-        {{ end }}
       </dl>
 
       {{ with $c.Notes }}
@@ -49,51 +41,17 @@
         <p class="panel__text pre">{{ . }}</p>
       </div>
       {{ end }}
-
-      {{ with $c.Jobs }}
-      <h2 class="section__title section__title--sm">Source jobs</h2>
-      <ul class="queue">
-        {{ range . }}{{ template "recent-job" . }}{{ end }}
-      </ul>
-      {{ end }}
     </div>
 
     <aside class="review__source">
-      {{ with $c.ImageURL }}
-      <figure class="source">
-        <img class="source__image" src="{{ . }}" alt="Business card of {{ $c.Name }}">
-      </figure>
-      {{ end }}
-
-      {{ with $c.Sync }}
-      <div class="panel" id="sync-panel">
+      <div class="panel">
         <h2 class="panel__title">Address book</h2>
         <dl class="meta meta--flat">
-          <div class="meta__row"><dt>Provider</dt><dd>{{ .Provider }}</dd></div>
-          <div class="meta__row"><dt>Status</dt><dd><span class="pill pill--{{ if eq .Status "synced" }}completed{{ else if eq .Status "failed" }}failed{{ else }}queued{{ end }}">{{ .Status }}</span></dd></div>
-          {{ with .SyncedAt }}<div class="meta__row"><dt>Last sync</dt><dd>{{ . }}</dd></div>{{ end }}
+          <div class="meta__row"><dt>Provider</dt><dd>Google Contacts</dd></div>
         </dl>
-        <form method="post" action="/contacts/{{ $c.ID }}/sync" hx-post="/contacts/{{ $c.ID }}/sync"
-              hx-target="#sync-panel" hx-swap="outerHTML" hx-select="#sync-panel">
-          <input type="hidden" name="csrf_token" value="{{ $.CSRFToken }}">
-          <button class="btn btn--ghost btn--sm btn--block" type="submit">Sync again</button>
-        </form>
+        <a class="btn btn--ghost btn--sm btn--block" href="{{ $c.GoogleURL }}" target="_blank" rel="noopener" hx-boost="false">Open in Google Contacts</a>
       </div>
-      {{ end }}
     </aside>
   </div>
 </section>
-{{ end }}
-
-{{ define "recent-job" }}
-<li class="queue__item">
-  <a class="queue__link" href="/jobs/{{ .ID }}">
-    <span class="queue__icon">{{ template "icon-file" .FileType }}</span>
-    <span class="queue__body">
-      <span class="queue__name">{{ .FileName }}</span>
-      <span class="queue__meta">{{ .CreatedAt }}</span>
-    </span>
-    {{ template "status-pill" .Status }}
-  </a>
-</li>
 {{ end }}

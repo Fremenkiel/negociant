@@ -3,11 +3,11 @@
   Full page:   "base"   (Nav.Active = "library", Nav.Collection = "")
 
   Reads: .Nav.Collections []{ .Key .Label .Href .Count }
-         .Collections     []{ .Key .Label .Href .Count .Description .UpdatedAt }
-                          (the same list, with more detail; you can pass the same slice)
+         .Collections     []{ .Key .Label .Href .Count .Description }
+                          (the same list as .Nav.Collections)
 
-  To add a type, add an item to both lists and, if it needs one, a case in
-  "icon-collection" (components/icons.html). This page needs no change.
+  To add a type, add it in library.Service.Collections and, if it needs one,
+  a case in "icon-collection" (components/icons.html). This page needs no change.
 */}}
 {{ define "content" }}
 <section class="section">
@@ -27,7 +27,6 @@
         </span>
         <span class="collection__aside">
           <span class="collection__count mono">{{ .Count }}</span>
-          {{ with .UpdatedAt }}<span class="collection__time mono">{{ . }}</span>{{ end }}
         </span>
         {{ template "icon-chevron" }}
       </a>
@@ -37,8 +36,8 @@
   {{ else }}
   <div class="empty">
     <p class="empty__title">Nothing collected yet</p>
-    <p class="empty__text">Capture a business card or a price list to start your library.</p>
-    <a class="btn btn--primary btn--sm" href="/capture">Capture</a>
+    <p class="empty__text">Upload a visit to start your library.</p>
+    <a class="btn btn--primary btn--sm" href="/capture">New visit</a>
   </div>
   {{ end }}
 </section>

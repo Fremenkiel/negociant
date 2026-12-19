@@ -1,23 +1,18 @@
 {{/*
-  Capture: new contact (business card) or new product list.
+  Capture: one visit at a producer or a supplier. Every field is optional, but one file is required.
   Full page:   "base"              (Nav.Active = "capture")
-  Fragments:   "capture-panel"     kind switch + form, target #capture (the switch,
-                                   and the 422 response for a failed validation)
-               "capture-contact"   the business card form   (kind "contact")
-               "capture-product"   the price list form      (kind "product")
-               "capture-generic"   file + context form for any other kind
+  Fragments:   "capture-panel"     the form, target #capture (the 422 response for a failed validation)
 
-  Reads: .Kinds[] → .Key .Label   (what the user can capture; add a kind here)
-         .Kind (the selected key), .Form → .Context .Supplier,
-         .Suppliers[] (string, for the datalist), .Errors (map[string]string: image, files, context, supplier, form)
+  Reads: .Context, .Errors (map[string]string: cards, price_lists, notes, bottles, form)
 
-  Submit: POST /jobs (multipart). On success, respond with the header
-  "HX-Location: /jobs/{id}" (htmx) or a 303 redirect (no JavaScript).
+  Submit: POST /jobs (multipart) with "cards", "price_lists", "notes", "bottles" and "context".
+  All files of one visit become one job. On success, respond with the header
+  "HX-Redirect: /jobs/{id}" (htmx) or a 303 redirect (no JavaScript).
 */}}
 {{ define "content" }}
 <section class="section">
   <header class="section__header">
-    <h1 class="section__title">Capture</h1>
+    <h1 class="section__title">New visit</h1>
   </header>
   {{ template "capture-panel" . }}
 </section>
@@ -25,143 +20,82 @@
 
 {{ define "capture-panel" }}
 <div id="capture" class="capture">
-  {{ if .Kinds }}
-  <nav class="chips" aria-label="What to capture"
-       hx-target="#capture" hx-select="#capture" hx-swap="outerHTML" hx-push-url="true">
-    {{ range .Kinds }}
-    <a class="chip{{ if eq $.Kind .Key }} is-active{{ end }}"
-       href="/capture?kind={{ .Key }}" hx-get="/capture?kind={{ .Key }}"{{ if eq $.Kind .Key }} aria-current="true"{{ end }}>{{ .Label }}</a>
-    {{ end }}
-  </nav>
-  {{ end }}
-
   {{ with .Errors.form }}<div class="error" role="alert"><p class="error__message">{{ . }}</p></div>{{ end }}
 
-  {{ if eq .Kind "contact" }}{{ template "capture-contact" . }}
-  {{ else if eq .Kind "product" }}{{ template "capture-product" . }}
-  {{ else }}{{ template "capture-generic" . }}{{ end }}
+  <form class="form" method="post" action="/jobs" enctype="multipart/form-data"
+        hx-post="/jobs" hx-target="#capture" hx-select="#capture" hx-swap="outerHTML"
+        hx-disabled-elt="find button[type=submit]">
+    <input type="hidden" name="csrf_token" value="{{ $.CSRFToken }}">
+
+    <div class="grid-2">
+      <div class="field">
+        <label class="dropzone dropzone--files" data-filelist>
+          <input class="dropzone__input" type="file" name="price_lists" multiple accept=".pdf,.xlsx,.csv,image/*">
+          <span class="dropzone__empty">
+            <span class="dropzone__icon">{{ template "icon-sheet" }}</span>
+            <span class="dropzone__title">Price list</span>
+            <span class="dropzone__hint">PDF, XLSX, CSV or a photo</span>
+          </span>
+          <ol class="attach__list"></ol>
+        </label>
+        {{ template "field-error" .Errors.price_lists }}
+      </div>
+
+      <div class="field">
+        <label class="dropzone dropzone--files" data-filelist>
+          <input class="dropzone__input" type="file" name="cards" multiple accept="image/*">
+          <span class="dropzone__empty">
+            <span class="dropzone__icon">{{ template "icon-card" }}</span>
+            <span class="dropzone__title">Business card</span>
+            <span class="dropzone__hint">The front first, then the back</span>
+          </span>
+          <ol class="attach__list"></ol>
+        </label>
+        {{ template "field-error" .Errors.cards }}
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="field">
+        <label class="dropzone dropzone--files" data-filelist>
+          <input class="dropzone__input" type="file" name="notes" multiple accept=".txt,.md,.pdf,image/*">
+          <span class="dropzone__empty">
+            <span class="dropzone__icon">{{ template "icon-doc" }}</span>
+            <span class="dropzone__title">Tasting notes</span>
+            <span class="dropzone__hint">WSET notes as photos, PDF or text. The wine name on top</span>
+          </span>
+          <ol class="attach__list"></ol>
+        </label>
+        {{ template "field-error" .Errors.notes }}
+      </div>
+
+      <div class="field">
+        <label class="dropzone dropzone--files" data-filelist>
+          <input class="dropzone__input" type="file" name="bottles" multiple accept="image/*">
+          <span class="dropzone__empty">
+            <span class="dropzone__icon">{{ template "icon-camera" }}</span>
+            <span class="dropzone__title">Bottle photos</span>
+            <span class="dropzone__hint">One or more photos of the labels</span>
+          </span>
+          <ol class="attach__list"></ol>
+        </label>
+        {{ template "field-error" .Errors.bottles }}
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="field__label" for="context">Additional context</label>
+      <textarea class="field__input" id="context" name="context" rows="3"
+                placeholder="Tasting at Domaine Roulot in Meursault. Wines served in this order.">{{ .Context }}</textarea>
+    </div>
+
+    <progress class="progress" max="100" value="0" hidden data-upload-progress></progress>
+
+    <button class="btn btn--primary btn--block" type="submit">
+      Read visit
+      <span class="spinner htmx-indicator" aria-hidden="true"></span>
+    </button>
+    <p class="form__hint">The supplier, the wines and your notes wait for your review before anything is saved.</p>
+  </form>
 </div>
-{{ end }}
-
-{{ define "capture-contact" }}
-<form class="form" method="post" action="/jobs" enctype="multipart/form-data"
-      hx-post="/jobs" hx-target="#capture" hx-select="#capture" hx-swap="outerHTML"
-      hx-disabled-elt="find button[type=submit]">
-  <input type="hidden" name="csrf_token" value="{{ $.CSRFToken }}">
-  <input type="hidden" name="kind" value="contact">
-
-  <label class="dropzone" data-preview>
-    <input class="dropzone__input" type="file" name="image" accept="image/*" capture="environment" required>
-    <img class="dropzone__preview" alt="" hidden>
-    <span class="dropzone__empty">
-      <span class="dropzone__icon">{{ template "icon-camera" }}</span>
-      <span class="dropzone__title">Photograph business card</span>
-      <span class="dropzone__hint">Take a photo or select an image</span>
-    </span>
-  </label>
-  {{ template "field-error" .Errors.image }}
-
-  <div class="field">
-    <label class="field__label" for="context">Additional context</label>
-    <textarea class="field__input" id="context" name="context" rows="4"
-              placeholder="Met at a wine tasting in Beaune. Responsible for export to Scandinavia.">{{ .Form.Context }}</textarea>
-    {{ template "field-error" .Errors.context }}
-  </div>
-
-  <div class="field">
-    <span class="field__label">Attach documents</span>
-    <label class="attach" data-filelist>
-      <input class="attach__input" type="file" name="attachments" multiple
-             accept=".pdf,.doc,.docx,.txt,.md,.csv,.xlsx,image/*">
-      <span class="attach__button">{{ template "icon-clip" }} Add files</span>
-      <ul class="attach__list"></ul>
-    </label>
-    {{ template "field-error" .Errors.files }}
-  </div>
-
-  <progress class="progress" max="100" value="0" hidden data-upload-progress></progress>
-
-  <button class="btn btn--primary btn--block" type="submit">
-    Extract contact
-    <span class="spinner htmx-indicator" aria-hidden="true"></span>
-  </button>
-  <p class="form__hint">Preview and verify before saving.</p>
-</form>
-{{ end }}
-
-{{ define "capture-product" }}
-<form class="form" method="post" action="/jobs" enctype="multipart/form-data"
-      hx-post="/jobs" hx-target="#capture" hx-select="#capture" hx-swap="outerHTML"
-      hx-disabled-elt="find button[type=submit]">
-  <input type="hidden" name="csrf_token" value="{{ $.CSRFToken }}">
-  <input type="hidden" name="kind" value="product">
-
-  <div class="field">
-    <label class="field__label" for="supplier">Supplier</label>
-    <input class="field__input" id="supplier" name="supplier" list="suppliers"
-           value="{{ .Form.Supplier }}" placeholder="Domaine name or supplier" autocomplete="off">
-    <datalist id="suppliers">
-      {{ range .Suppliers }}<option value="{{ . }}"></option>{{ end }}
-    </datalist>
-    {{ template "field-error" .Errors.supplier }}
-  </div>
-
-  <label class="dropzone dropzone--files" data-filelist>
-    <input class="dropzone__input" type="file" name="files" multiple required
-           accept=".pdf,.xlsx,.xls,.csv,image/*">
-    <span class="dropzone__empty">
-      <span class="dropzone__icon">{{ template "icon-sheet" }}</span>
-      <span class="dropzone__title">Upload price lists</span>
-      <span class="dropzone__hint">PDF, XLSX or CSV</span>
-    </span>
-    <ul class="attach__list"></ul>
-  </label>
-  {{ template "field-error" .Errors.files }}
-
-  <div class="field">
-    <label class="field__label" for="product-context">Additional context</label>
-    <textarea class="field__input" id="product-context" name="context" rows="3"
-              placeholder="Prices are per bottle, excluding VAT.">{{ .Form.Context }}</textarea>
-  </div>
-
-  <progress class="progress" max="100" value="0" hidden data-upload-progress></progress>
-
-  <button class="btn btn--primary btn--block" type="submit">
-    Extract products
-    <span class="spinner htmx-indicator" aria-hidden="true"></span>
-  </button>
-</form>
-{{ end }}
-
-{{/* Any kind without its own form: one or more files and a note. */}}
-{{ define "capture-generic" }}
-<form class="form" method="post" action="/jobs" enctype="multipart/form-data"
-      hx-post="/jobs" hx-target="#capture" hx-select="#capture" hx-swap="outerHTML"
-      hx-disabled-elt="find button[type=submit]">
-  <input type="hidden" name="csrf_token" value="{{ $.CSRFToken }}">
-  <input type="hidden" name="kind" value="{{ .Kind }}">
-
-  <label class="dropzone dropzone--files" data-filelist>
-    <input class="dropzone__input" type="file" name="files" multiple required>
-    <span class="dropzone__empty">
-      <span class="dropzone__icon">{{ template "icon-doc" }}</span>
-      <span class="dropzone__title">Upload files</span>
-      <span class="dropzone__hint">Images, PDF or spreadsheets</span>
-    </span>
-    <ul class="attach__list"></ul>
-  </label>
-  {{ template "field-error" .Errors.files }}
-
-  <div class="field">
-    <label class="field__label" for="generic-context">Additional context</label>
-    <textarea class="field__input" id="generic-context" name="context" rows="3">{{ .Form.Context }}</textarea>
-  </div>
-
-  <progress class="progress" max="100" value="0" hidden data-upload-progress></progress>
-
-  <button class="btn btn--primary btn--block" type="submit">
-    Extract
-    <span class="spinner htmx-indicator" aria-hidden="true"></span>
-  </button>
-</form>
 {{ end }}

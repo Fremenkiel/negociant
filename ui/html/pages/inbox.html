@@ -5,7 +5,8 @@
                "queue-item"   one job row, target is the row itself (status poll)
 
   Reads: .ReviewCount, .Filter ("" | "review" | "processing" | "completed" | "failed"),
-         .Jobs[] → .ID .FileName .FileType .Kind .Status .CreatedAt .Error
+         .Jobs[] → .ID .Title .FileName .FileType .Kind .Status .CreatedAt .Error
+         .NewestURL .OlderURL (the pager links, empty when there is no such page)
          .Usage
 */}}
 {{ define "content" }}
@@ -38,11 +39,18 @@
   <ul class="queue">
     {{ range .Jobs }}{{ template "queue-item" . }}{{ end }}
   </ul>
+  {{ if or .NewestURL .OlderURL }}
+  <nav class="pager" aria-label="Pages"
+       hx-target="#queue" hx-select="#queue" hx-swap="outerHTML" hx-push-url="true">
+    {{ with .NewestURL }}<a class="btn btn--ghost btn--sm" href="{{ . }}" hx-get="{{ . }}">Newest jobs</a>{{ end }}
+    {{ with .OlderURL }}<a class="btn btn--ghost btn--sm" href="{{ . }}" hx-get="{{ . }}">Older jobs</a>{{ end }}
+  </nav>
+  {{ end }}
   {{ else }}
   <div class="empty">
     <p class="empty__title">Nothing here</p>
-    <p class="empty__text">Capture a business card or upload a price list to start.</p>
-    <a class="btn btn--ghost btn--sm" href="/capture">Capture</a>
+    <p class="empty__text">Upload the price list, the business card and the tasting notes of a visit to start.</p>
+    <a class="btn btn--ghost btn--sm" href="/capture">New visit</a>
   </div>
   {{ end }}
 </div>
@@ -63,9 +71,9 @@
   <a class="queue__link" href="/jobs/{{ .ID }}">
     <span class="queue__icon">{{ template "icon-file" .FileType }}</span>
     <span class="queue__body">
-      <span class="queue__name">{{ .FileName }}</span>
+      <span class="queue__name">{{ .Title }}</span>
       <span class="queue__meta">
-        {{ if eq .Kind "product" }}Product extraction{{ else }}Contact extraction{{ end }}
+        Visit
         {{ with .CreatedAt }}<span class="queue__time">· {{ . }}</span>{{ end }}
       </span>
       {{ with .Error }}<span class="queue__error">{{ . }}</span>{{ end }}

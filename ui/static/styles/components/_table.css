@@ -9,6 +9,14 @@
 .table td { padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--color-border-subtle); white-space: nowrap; }
 .table tbody tr:last-child td { border-bottom: 0; }
 .table tbody tr:hover { background: var(--color-surface); }
+.table tr[data-row-link] { cursor: pointer; }
 .table .num { text-align: right; }
 .table__strong { font-weight: var(--weight-medium); }
 .table-wrap:has(.empty) { border: 0; }
+
+/* The offers of one wine in the catalogue, one line per supplier. */
+.offers { display: grid; gap: var(--space-1); }
+.offers__item { display: flex; justify-content: space-between; gap: var(--space-4); }
+
+/* A row with more than one action form. */
+.inline { display: inline-block; }

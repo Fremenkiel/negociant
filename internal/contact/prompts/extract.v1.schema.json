@@ -1,0 +1,55 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "first_name",
+    "last_name",
+    "company",
+    "job_title",
+    "emails",
+    "phone_numbers",
+    "website",
+    "address",
+    "notes"
+  ],
+  "properties": {
+    "first_name": {
+      "type": ["string", "null"],
+      "description": "Given name of the person, as printed."
+    },
+    "last_name": {
+      "type": ["string", "null"],
+      "description": "Family name of the person, as printed."
+    },
+    "company": {
+      "type": ["string", "null"],
+      "description": "Name of the organization, as printed."
+    },
+    "job_title": {
+      "type": ["string", "null"],
+      "description": "Role of the person, as printed."
+    },
+    "emails": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Every email address, lowercase."
+    },
+    "phone_numbers": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Every phone, mobile and fax number, as printed, without labels."
+    },
+    "website": {
+      "type": ["string", "null"],
+      "description": "Main website without the scheme."
+    },
+    "address": {
+      "type": ["string", "null"],
+      "description": "Full postal address on one line."
+    },
+    "notes": {
+      "type": ["string", "null"],
+      "description": "Short factual summary of context that fits no other field."
+    }
+  }
+}

@@ -30,6 +30,7 @@ select.field__input { appearance: none; background-image: linear-gradient(45deg,
   cursor: pointer;
 }
 .choice:has(input:checked) { border-color: var(--color-accent); background: rgb(169 197 146 / 0.06); }
+.choice:has(input:disabled) { cursor: default; }
 .choice input { accent-color: var(--color-accent); margin-top: 0.25rem; }
 .choice__body { display: grid; }
 .choice__title { font-weight: var(--weight-medium); }

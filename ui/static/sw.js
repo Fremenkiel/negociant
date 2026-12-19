@@ -3,7 +3,7 @@
 // and the cached copy is only used offline. HTML pages are never cached.
 // Change VERSION when you add or remove a file in SHELL.
 
-const VERSION = "negociant-v5";
+const VERSION = "negociant-v6";
 
 const SHELL = [
   "/offline.html",
@@ -24,6 +24,7 @@ const SHELL = [
   "/styles/components/_job.css",
   "/styles/components/_library.css",
   "/styles/components/_table.css",
+  "/styles/components/_tasting.css",
   "/styles/components/_empty.css",
   "/styles/components/_toast.css",
   "/scripts/htmx.min.js",

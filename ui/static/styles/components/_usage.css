@@ -1,5 +1,6 @@
 .usage, .meta {
   display: grid; gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr); /* a long value never widens the list */
   padding: var(--space-4) var(--space-5);
   border: 1px solid var(--color-border); border-radius: var(--radius-md);
 }

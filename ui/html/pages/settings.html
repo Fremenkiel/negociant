@@ -2,11 +2,12 @@
   Settings.
   Full page:   "base"   (Nav.Active = "settings")
 
-  Reads: .Settings → .Model .Models[] .PromptVersion .SchemaVersion
-                     .Provider ("google" | "carddav") .CardDAVURL .GoogleAccount
-         .Usage, .Errors (map[string]string: model, carddav_url, form), .CSRFToken
+  Reads: .Settings → .Model .Models[] (.Name .Price) .PromptVersion .SchemaVersion
+                     .Provider ("google")
+         .Usage, .Errors (map[string]string: model, form), .CSRFToken
 
-  Submit: POST /settings. Respond with the page again and append "toast".
+  Submit: POST /settings with "model". Respond with the full page.
+          htmx selects #main from it. On success, append "toast".
 */}}
 {{ define "content" }}
 {{ $s := .Settings }}
@@ -21,15 +22,21 @@
     <input type="hidden" name="csrf_token" value="{{ .CSRFToken }}">
     {{ with .Errors.form }}<div class="error" role="alert"><p class="error__message">{{ . }}</p></div>{{ end }}
 
-    <div class="panel">
-      <h2 class="panel__title">Extraction</h2>
-      <div class="field">
-        <label class="field__label" for="model">Model</label>
-        <select class="field__input" id="model" name="model">
-          {{ range $s.Models }}<option value="{{ . }}"{{ if eq . $s.Model }} selected{{ end }}>{{ . }}</option>{{ end }}
-        </select>
-        {{ template "field-error" .Errors.model }}
-      </div>
+    <div class="panel" role="radiogroup" aria-labelledby="model-title">
+      <h2 class="panel__title" id="model-title">Model</h2>
+      <p class="panel__text">Mistral reads the business card. A larger model reads more, and costs more.</p>
+      {{ range $s.Models }}
+      <label class="choice">
+        <input type="radio" name="model" value="{{ .Name }}"{{ if eq .Name $s.Model }} checked{{ end }}>
+        <span class="choice__body">
+          <span class="choice__title mono">{{ .Name }}</span>
+          <span class="choice__text">{{ .Price }}</span>
+        </span>
+      </label>
+      {{ else }}
+      <p class="panel__text">No models. Add them to LLM_MODELS.</p>
+      {{ end }}
+      {{ template "field-error" .Errors.model }}
       <dl class="meta meta--flat">
         <div class="meta__row"><dt>Prompt version</dt><dd>{{ $s.PromptVersion }}</dd></div>
         <div class="meta__row"><dt>Schema version</dt><dd>{{ $s.SchemaVersion }}</dd></div>
@@ -39,25 +46,12 @@
     <div class="panel">
       <h2 class="panel__title">Address book</h2>
       <label class="choice">
-        <input type="radio" name="provider" value="google"{{ if eq $s.Provider "google" }} checked{{ end }}>
+        <input type="radio" checked disabled>
         <span class="choice__body">
           <span class="choice__title">Google Contacts</span>
-          <span class="choice__text">{{ if $s.GoogleAccount }}Connected as {{ $s.GoogleAccount }}{{ else }}Not connected{{ end }}</span>
+          <span class="choice__text">Connected. New contacts are saved to your Google account.</span>
         </span>
       </label>
-      <label class="choice">
-        <input type="radio" name="provider" value="carddav"{{ if eq $s.Provider "carddav" }} checked{{ end }}>
-        <span class="choice__body">
-          <span class="choice__title">CardDAV</span>
-          <span class="choice__text">Apple Contacts, Nextcloud, Fastmail</span>
-        </span>
-      </label>
-      <div class="field">
-        <label class="field__label" for="carddav_url">CardDAV URL</label>
-        <input class="field__input mono" id="carddav_url" name="carddav_url" type="url"
-               value="{{ $s.CardDAVURL }}" placeholder="https://dav.example.com/addressbooks/me/" autocomplete="off">
-        {{ template "field-error" .Errors.carddav_url }}
-      </div>
     </div>
 
     <button class="btn btn--primary" type="submit">Save settings</button>
@@ -65,7 +59,7 @@
 </section>
 
 <section class="section">
-  <h2 class="section__title section__title--sm">Usage</h2>
+  <h2 class="section__title section__title--sm">Usage today</h2>
   {{ template "usage-panel" .Usage }}
 </section>
 {{ end }}

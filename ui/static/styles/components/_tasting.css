@@ -1,0 +1,22 @@
+/* tasting review and tasting page */
+.tasting { display: grid; gap: var(--space-4); }
+.tasting__skip { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); color: var(--color-text-muted); }
+.tasting:has(.tasting__skip input:checked) > :not(.panel__header) { opacity: 0.4; }
+
+.tasting__bottles { display: flex; gap: var(--space-2); overflow-x: auto; }
+.tasting__bottle { height: 9rem; border-radius: var(--radius-sm); }
+.tasting__thumb { width: 2.5rem; height: 2.5rem; object-fit: cover; border-radius: var(--radius-sm); }
+
+.tasting__section {
+  margin-top: var(--space-2);
+  font-size: var(--text-xs); font-weight: var(--weight-medium);
+  text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-text-muted);
+}
+.tasting__grid { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); }
+.tasting__score { max-width: 10rem; }
+
+.tasting__badge {
+  display: grid; place-items: center; min-width: 3rem; height: 3rem; padding: 0 var(--space-2);
+  border-radius: var(--radius-md); background: var(--color-review-bg); color: var(--color-review);
+  font-size: var(--text-lg);
+}

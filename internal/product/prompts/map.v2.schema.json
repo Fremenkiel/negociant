@@ -1,0 +1,75 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["supplier", "columns", "currency", "price_basis", "tax_included"],
+  "properties": {
+    "supplier": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "first_name",
+        "last_name",
+        "company",
+        "job_title",
+        "emails",
+        "phone_numbers",
+        "website",
+        "address",
+        "notes"
+      ],
+      "properties": {
+        "first_name": { "type": ["string", "null"] },
+        "last_name": { "type": ["string", "null"] },
+        "company": {
+          "type": ["string", "null"],
+          "description": "Name of the supplier, as printed."
+        },
+        "job_title": { "type": ["string", "null"] },
+        "emails": { "type": "array", "items": { "type": "string" } },
+        "phone_numbers": { "type": "array", "items": { "type": "string" } },
+        "website": { "type": ["string", "null"] },
+        "address": { "type": ["string", "null"] },
+        "notes": {
+          "type": ["string", "null"],
+          "description": "Terms of the supplier that fit no other field."
+        }
+      }
+    },
+    "columns": {
+      "type": "array",
+      "description": "One item per column of the header row.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["source", "field"],
+        "properties": {
+          "source": {
+            "type": "string",
+            "description": "The column name, exactly as in the header row."
+          },
+          "field": {
+            "type": "string",
+            "enum": [
+              "ignore",
+              "supplier_sku",
+              "lwin",
+              "gtin",
+              "producer",
+              "product_name",
+              "vintage",
+              "volume",
+              "net_price",
+              "case_quantity"
+            ]
+          }
+        }
+      }
+    },
+    "currency": {
+      "type": ["string", "null"],
+      "description": "ISO 4217 code of the prices."
+    },
+    "price_basis": { "type": "string", "enum": ["bottle", "case"] },
+    "tax_included": { "type": "boolean" }
+  }
+}

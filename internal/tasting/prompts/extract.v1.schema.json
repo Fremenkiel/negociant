@@ -1,0 +1,331 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "tastings"
+  ],
+  "properties": {
+    "tastings": {
+      "type": "array",
+      "description": "One item per tasted wine.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "heading",
+          "bottles",
+          "producer",
+          "name",
+          "vintage",
+          "volume_ml",
+          "notes",
+          "thoughts",
+          "score"
+        ],
+        "properties": {
+          "heading": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The wine name at the top of the notes, as written."
+          },
+          "bottles": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "description": "The numbers of the images that show this bottle."
+          },
+          "producer": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The producer, domaine or château."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The cuvée, vineyard or appellation, without the producer."
+          },
+          "vintage": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "volume_ml": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The bottle size in ml, for example 750."
+          },
+          "notes": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "clarity",
+              "intensity",
+              "colour",
+              "condition",
+              "nose_intensity",
+              "aromas",
+              "development",
+              "sweetness",
+              "acidity",
+              "tannin",
+              "alcohol",
+              "body",
+              "flavour_intensity",
+              "flavours",
+              "finish",
+              "quality",
+              "readiness"
+            ],
+            "properties": {
+              "clarity": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "clear",
+                  "hazy",
+                  null
+                ]
+              },
+              "intensity": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "pale",
+                  "medium",
+                  "deep",
+                  null
+                ]
+              },
+              "colour": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "lemon-green",
+                  "lemon",
+                  "gold",
+                  "amber",
+                  "brown",
+                  "pink",
+                  "salmon",
+                  "orange",
+                  "purple",
+                  "ruby",
+                  "garnet",
+                  "tawny",
+                  null
+                ]
+              },
+              "condition": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "clean",
+                  "unclean",
+                  null
+                ]
+              },
+              "nose_intensity": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "light",
+                  "medium(-)",
+                  "medium",
+                  "medium(+)",
+                  "pronounced",
+                  null
+                ]
+              },
+              "aromas": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Free text, comma separated, as written."
+              },
+              "development": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "youthful",
+                  "developing",
+                  "fully developed",
+                  "tired",
+                  null
+                ]
+              },
+              "sweetness": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "dry",
+                  "off-dry",
+                  "medium-dry",
+                  "medium-sweet",
+                  "sweet",
+                  "luscious",
+                  null
+                ]
+              },
+              "acidity": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "low",
+                  "medium(-)",
+                  "medium",
+                  "medium(+)",
+                  "high",
+                  null
+                ]
+              },
+              "tannin": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "low",
+                  "medium(-)",
+                  "medium",
+                  "medium(+)",
+                  "high",
+                  null
+                ]
+              },
+              "alcohol": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "low",
+                  "medium",
+                  "high",
+                  null
+                ]
+              },
+              "body": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "light",
+                  "medium(-)",
+                  "medium",
+                  "medium(+)",
+                  "full",
+                  null
+                ]
+              },
+              "flavour_intensity": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "light",
+                  "medium(-)",
+                  "medium",
+                  "medium(+)",
+                  "pronounced",
+                  null
+                ]
+              },
+              "flavours": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Free text, comma separated, as written."
+              },
+              "finish": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "short",
+                  "medium(-)",
+                  "medium",
+                  "medium(+)",
+                  "long",
+                  null
+                ]
+              },
+              "quality": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "faulty",
+                  "poor",
+                  "acceptable",
+                  "good",
+                  "very good",
+                  "outstanding",
+                  null
+                ]
+              },
+              "readiness": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "too young",
+                  "can drink now, but has potential for ageing",
+                  "drink now: not suitable for ageing",
+                  "too old",
+                  null
+                ]
+              }
+            }
+          },
+          "thoughts": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The taster's own comments that fit no WSET field."
+          },
+          "score": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "A score out of 100, only if written."
+          }
+        }
+      }
+    }
+  }
+}
